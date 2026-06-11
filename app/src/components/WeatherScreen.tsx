@@ -20,6 +20,7 @@ import Animated, {
   interpolate,
   Extrapolation,
   runOnJS,
+  useFrameCallback,
 } from 'react-native-reanimated';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -132,16 +133,19 @@ function Snowflake({ left, initialY, speedMultiplier, progress, size, scrollY }:
   );
 }
 
-function SnowEffect({ scrollY }: { scrollY: SharedValue<number> }) {
+function SnowEffect({ scrollY, isActive }: { scrollY: SharedValue<number>, isActive: boolean }) {
   const progress = useSharedValue(0);
 
+  const frameCallback = useFrameCallback((frameInfo) => {
+    "worklet";
+    if (frameInfo.timeSincePreviousFrame) {
+      progress.value = (progress.value + frameInfo.timeSincePreviousFrame / 6000) % 1;
+    }
+  }, isActive);
+
   useEffect(() => {
-    progress.value = withRepeat(
-      withTiming(1, { duration: 6000, easing: Easing.linear }),
-      -1,
-      false
-    );
-  }, []);
+    frameCallback.setActive(isActive);
+  }, [isActive]);
 
   const flakes = useRef(Array.from({ length: 20 }).map((_, i) => ({
     left: Math.random() * 100,
@@ -310,16 +314,19 @@ function FloatingCloud({ initialX, speedMultiplier, progress, top, scale, opacit
   );
 }
 
-function CloudEffect({ count, tintColor, scrollY }: { count: number; tintColor?: string; scrollY: SharedValue<number> }) {
+function CloudEffect({ count, tintColor, scrollY, isActive }: { count: number; tintColor?: string; scrollY: SharedValue<number>; isActive: boolean }) {
   const progress = useSharedValue(0);
 
+  const frameCallback = useFrameCallback((frameInfo) => {
+    "worklet";
+    if (frameInfo.timeSincePreviousFrame) {
+      progress.value = (progress.value + frameInfo.timeSincePreviousFrame / 60000) % 1;
+    }
+  }, isActive);
+
   useEffect(() => {
-    progress.value = withRepeat(
-      withTiming(1, { duration: 60000, easing: Easing.linear }),
-      -1,
-      false
-    );
-  }, []);
+    frameCallback.setActive(isActive);
+  }, [isActive]);
 
   const clouds = useRef(Array.from({ length: count }).map((_, i) => ({
     initialX: Math.random() * (SCREEN_WIDTH + 400),
@@ -640,10 +647,10 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }
         <LinearGradient colors={getBackgroundGradient(weatherState) as [string, string, ...string[]]} style={{ flex: 1 }}>
       {/* Background Weather Effects wrapped in absolute zIndex container */}
       <View style={[StyleSheet.absoluteFill, { zIndex: 1 }]} pointerEvents="none">
-        {['clear_night', 'partly_cloudy_night'].includes(weatherState) && <StarEffect scrollY={scrollY} />}
-        {cloudCount > 0 && <CloudEffect count={cloudCount} tintColor={cloudTintColor} scrollY={scrollY} />}
-        {['rainy', 'thunderstorm'].includes(weatherState) && <RainEffect scrollY={scrollY} />}
-        {weatherState === 'snow' && <SnowEffect scrollY={scrollY} />}
+        {isActive && ['clear_night', 'partly_cloudy_night'].includes(weatherState) && <StarEffect scrollY={scrollY} />}
+        {cloudCount > 0 && <CloudEffect count={cloudCount} tintColor={cloudTintColor} scrollY={scrollY} isActive={isActive} />}
+        {isActive && ['rainy', 'thunderstorm'].includes(weatherState) && <RainEffect scrollY={scrollY} />}
+        {weatherState === 'snow' && <SnowEffect scrollY={scrollY} isActive={isActive} />}
       </View>
 
       {/* Celestial Body (Sun/Moon) */}
