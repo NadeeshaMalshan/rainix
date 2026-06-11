@@ -722,20 +722,17 @@ export default function LandingScreen({  pages,
             keyboardShouldPersistTaps="handled" 
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 110, paddingBottom: 40 }}
           >
-             {/* Large Header */}
+             {/* Large Header Title & Search Input */}
              <View style={{ marginBottom: 24 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16, marginLeft: -8 }}>
-                  <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2 mr-2" activeOpacity={0.7}>
-                    <Feather name="chevron-left" size={36} color={textColor} />
+                <Text style={{ fontSize: 32, fontWeight: '600', color: accentColor, textAlign: 'center', marginBottom: 48, letterSpacing: -0.5 }}>Search</Text>
+                
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2" activeOpacity={0.7} style={{ marginLeft: -8, marginRight: 8 }}>
+                    <Feather name="chevron-left" size={28} color={accentColor} />
                   </TouchableOpacity>
-                  <Text style={{ fontSize: 42, fontWeight: '600', color: accentColor, letterSpacing: -0.5 }}>Search</Text>
-                </View>
-                <View style={{ backgroundColor: cardColor }} className="w-full flex-row items-center rounded-full px-4 py-3">
-                  <Feather name="search" size={20} color={mutedTextColor} />
                   <TextInput 
-                    style={{ color: textColor }}
-                    className="flex-1 text-lg font-medium ml-3"
-                    placeholder="Search city or river"
+                    style={{ color: textColor, flex: 1, fontSize: 20, fontWeight: '500' }}
+                    placeholder="Search tips"
                     placeholderTextColor={mutedTextColor}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -744,15 +741,38 @@ export default function LandingScreen({  pages,
                     onSubmitEditing={() => handleSearchSubmit(searchQuery)}
                     cursorColor={accentColor}
                   />
-                  {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchQuery('')} className="p-1">
-                      <MaterialIcons name="cancel" size={20} color={mutedTextColor} />
+                  {searchQuery.length > 0 ? (
+                    <TouchableOpacity onPress={() => setSearchQuery('')} className="p-2 ml-2">
+                      <MaterialIcons name="cancel" size={24} color={mutedTextColor} />
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity onPress={() => {}} className="p-2 ml-2" activeOpacity={0.7}>
+                      <Feather name="mic" size={24} color={accentColor} />
                     </TouchableOpacity>
                   )}
                 </View>
              </View>
             {searchQuery.trim().length < 2 ? (
                <View>
+                  {/* Recent Searches (as chips in a card) */}
+                  {recentSearches.length > 0 && (
+                    <View style={{ backgroundColor: cardColor, borderRadius: 24, padding: 20, marginBottom: 24 }}>
+                      <Text style={{ color: mutedTextColor, fontSize: 14, fontWeight: '600', marginBottom: 16 }}>Recent searches</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+                        {recentSearches.map((item, idx) => (
+                           <TouchableOpacity 
+                             key={idx} 
+                             style={{ borderWidth: 1, borderColor: theme === 'light' ? '#d1d1d6' : '#333333', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10 }}
+                             activeOpacity={0.7}
+                             onPress={() => { setSearchQuery(item.query); handleSearchSubmit(item.query, item.isRiver); }}
+                           >
+                             <Text style={{ color: mutedTextColor, fontSize: 15 }}>{item.name}</Text>
+                           </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                  
                   {/* Favorites */}
                   {favorites.length > 0 && (
                     <View className="mb-6">
@@ -770,25 +790,6 @@ export default function LandingScreen({  pages,
                       ))}
                     </View>
                   )}
-
-                  {/* Recent Searches */}
-                  <View className="mb-6">
-                    <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Recent searches</Text>
-                    {recentSearches.map((item, idx) => (
-                       <TouchableOpacity 
-                         key={idx} 
-                         className="flex-row items-center px-2 py-3.5 mb-1"
-                         activeOpacity={0.7}
-                         onPress={() => { setSearchQuery(item.query); handleSearchSubmit(item.query, item.isRiver); }}
-                       >
-                         <MaterialIcons name="history" size={24} color={mutedTextColor} style={{ marginRight: 16 }} />
-                         <View style={{ flex: 1 }}>
-                           <Text style={{ color: textColor, fontSize: 17, fontWeight: '500' }}>{item.name}</Text>
-                           {item.coords && <Text style={{ color: mutedTextColor, fontSize: 13, marginTop: 2 }}>{item.coords}</Text>}
-                         </View>
-                       </TouchableOpacity>
-                    ))}
-                  </View>
                </View>
             ) : showSuggestions && suggestions.length > 0 ? (
                <View className="mb-6">
