@@ -339,9 +339,37 @@ export default function LandingScreen({  pages,
                 </View>
                 <Text style={{ color: textColor, fontSize: 12 }}>All</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }}>
-                <Text style={{ color: accentColor, fontSize: 18, fontWeight: '500' }}>Cancel</Text>
-              </TouchableOpacity>
+              <View className="flex-row items-center">
+                <TouchableOpacity 
+                  onPress={() => {
+                    if (selectedItems.length === 0) return;
+                    let remainingFavs = favorites;
+                    if (selectedItems.includes('gps')) {
+                       const { DeviceEventEmitter } = require('react-native');
+                       DeviceEventEmitter.emit('remove_gps');
+                    }
+                    
+                    const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
+                    if (favIdsToRemove.length > 0 && setFavorites && favorites) {
+                       remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
+                       setFavorites(remainingFavs);
+                       AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
+                       const { DeviceEventEmitter } = require('react-native');
+                       DeviceEventEmitter.emit('favorites_updated', remainingFavs);
+                    }
+                    
+                    setIsEditMode(false);
+                    setSelectedItems([]);
+                  }}
+                  style={{ marginRight: 24, opacity: selectedItems.length > 0 ? 1 : 0.5 }}
+                  disabled={selectedItems.length === 0}
+                >
+                  <Text style={{ color: '#ef4444', fontSize: 18, fontWeight: '500' }}>Delete</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }}>
+                  <Text style={{ color: accentColor, fontSize: 18, fontWeight: '500' }}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </>
         ) : (
@@ -605,38 +633,6 @@ export default function LandingScreen({  pages,
           />
         </View>
 
-        {isEditMode && (
-          <View style={{ position: 'absolute', bottom: 30, left: 0, right: 0, alignItems: 'center', zIndex: 50 }}>
-            <View className="bg-[#2c2c2e] rounded-full flex-row items-center overflow-hidden border border-white/10" style={{ paddingHorizontal: 40, paddingVertical: 12 }}>
-               <TouchableOpacity 
-                 onPress={() => {
-                    if (selectedItems.length === 0) return;
-                    let remainingFavs = favorites;
-                    if (selectedItems.includes('gps')) {
-                       const { DeviceEventEmitter } = require('react-native');
-                       DeviceEventEmitter.emit('remove_gps');
-                    }
-                    
-                    const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
-                    if (favIdsToRemove.length > 0 && setFavorites && favorites) {
-                       remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
-                       setFavorites(remainingFavs);
-                       AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
-                       const { DeviceEventEmitter } = require('react-native');
-                       DeviceEventEmitter.emit('favorites_updated', remainingFavs);
-                    }
-                    
-                    setIsEditMode(false);
-                    setSelectedItems([]);
-                 }}
-                 className="items-center justify-center opacity-80"
-               >
-                 <Feather name="trash-2" size={24} color="#a0a0a0" />
-                 <Text className="text-[#a0a0a0] text-xs mt-1">Delete{selectedItems.length > 1 ? ' all' : ''}</Text>
-               </TouchableOpacity>
-            </View>
-          </View>
-        )}
       </View>
 
       {/* Search Overlay (OneUI 8.5 Design) */}
