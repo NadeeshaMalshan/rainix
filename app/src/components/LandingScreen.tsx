@@ -341,10 +341,11 @@ export default function LandingScreen({  pages,
   });
 
   const smallSearchHeaderStyle = useAnimatedStyle(() => {
-    const isVisible = searchScrollY.value > 60;
+    const isVisible = searchScrollY.value > 140;
     return {
       opacity: withTiming(isVisible ? 1 : 0, { duration: 200 }),
-      transform: [{ translateY: isVisible ? 0 : -100 }],
+      transform: [{ translateY: withTiming(isVisible ? 0 : -20, { duration: 200 }) }],
+      pointerEvents: isVisible ? 'auto' : 'none',
     };
   });
 
@@ -712,7 +713,7 @@ export default function LandingScreen({  pages,
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
           
           {/* Small Fixed Header */}
-          <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
+          <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
              <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2 mr-1" activeOpacity={0.7} style={{ marginLeft: -8 }}>
                <Feather name="chevron-left" size={32} color={textColor} />
              </TouchableOpacity>
