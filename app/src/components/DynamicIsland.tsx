@@ -23,7 +23,7 @@ const TOPBAR_HEIGHT = 100;
 const COLLAPSED_WIDTH = 180;
 const COLLAPSED_HEIGHT = 44;
 const EXPANDED_WIDTH = width - 32;
-const EXPANDED_HEIGHT = 150;
+const EXPANDED_HEIGHT = 160;
 
 const springConfig = {
   damping: 16,
@@ -92,14 +92,14 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
   };
 
   const isExpandedSV = useSharedValue(false);
-  const expandedHeightSV = useSharedValue(150);
+  const expandedHeightSV = useSharedValue(160);
 
   useEffect(() => {
     isExpandedSV.value = isExpanded;
     if (!isExpanded) {
       setSuggestions([]);
       setShowSuggestions(false);
-      expandedHeightSV.value = 150;
+      expandedHeightSV.value = 160;
       setSearchQuery('');
     }
   }, [isExpanded]);
@@ -152,21 +152,21 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
           if (combined.length > 0) {
             setSuggestions(combined.slice(0, 4));
             setShowSuggestions(true);
-            expandedHeightSV.value = withSpring(150 + Math.min(combined.length, 4) * 44, springConfig);
+            expandedHeightSV.value = withSpring(160 + Math.min(combined.length, 4) * 44, springConfig);
           } else {
             setSuggestions([]);
             setShowSuggestions(false);
-            expandedHeightSV.value = withSpring(150, springConfig);
+            expandedHeightSV.value = withSpring(160, springConfig);
           }
         } catch (err) {
           setSuggestions([]);
           setShowSuggestions(false);
-          expandedHeightSV.value = withSpring(150, springConfig);
+          expandedHeightSV.value = withSpring(160, springConfig);
         }
       } else {
         setSuggestions([]);
         setShowSuggestions(false);
-        expandedHeightSV.value = withSpring(150, springConfig);
+        expandedHeightSV.value = withSpring(160, springConfig);
       }
     }, 250);
     return () => clearTimeout(timeoutId);
@@ -381,7 +381,7 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                 </TouchableOpacity>
                 <TextInput
                   style={styles.expandedInput}
-                  placeholder="Cities or rivers"
+                  placeholder="Search cities or rivers..."
                   placeholderTextColor="rgba(255,255,255,0.4)"
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -571,7 +571,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 9,
-    marginBottom: 12,
   },
   expandedInput: {
     flex: 1,
