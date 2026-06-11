@@ -445,8 +445,8 @@ export default function LandingScreen({  pages,
                           }
                         }}
                         activeOpacity={0.8}
-                        className={`w-full bg-[#1c1c1e] rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10 bg-[#2c2c2e]' : ''}`}
-                        style={{ minHeight: 104 }}
+                        className={`w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10' : ''}`}
+                        style={{ minHeight: 104, backgroundColor: cardColor }}
                       >
                         {isEditMode && (
                           <View 
@@ -559,8 +559,8 @@ export default function LandingScreen({  pages,
                       }
                     }}
                     activeOpacity={0.8}
-                    style={{ opacity: isActive ? 0.7 : 1, minHeight: 104 }}
-                    className={`w-full bg-[#1c1c1e] rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10 bg-[#2c2c2e]' : ''}`}
+                    style={{ opacity: isActive ? 0.7 : 1, minHeight: 104, backgroundColor: cardColor }}
+                    className={`w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10' : ''}`}
                   >
                     {isEditMode && (
                       <View 
