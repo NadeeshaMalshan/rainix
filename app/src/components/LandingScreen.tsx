@@ -538,7 +538,7 @@ export default function LandingScreen({  pages,
                         <TouchableOpacity onPress={() => { setIsSearchMode(true); DeviceEventEmitter.emit('open_search_overlay'); }} className="p-2 ml-1" activeOpacity={0.7}>
                           <Feather name="search" size={22} color={accentColor} />
                         </TouchableOpacity>
-                        <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
+                        <TouchableOpacity onPress={() => setIsMenuOpen(true)} className="p-2 ml-2" activeOpacity={0.7}>
                           <Feather name="more-vertical" size={22} color={accentColor} />
                         </TouchableOpacity>
                       </View>
