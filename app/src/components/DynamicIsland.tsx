@@ -381,7 +381,7 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                 </TouchableOpacity>
                 <TextInput
                   style={styles.expandedInput}
-                  placeholder="Search City..."
+                  placeholder="Cities or rivers"
                   placeholderTextColor="rgba(255,255,255,0.4)"
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -571,6 +571,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 9,
+    marginBottom: 12,
   },
   expandedInput: {
     flex: 1,
