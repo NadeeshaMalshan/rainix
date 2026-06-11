@@ -123,6 +123,7 @@ export default function LandingScreen({  pages,
   const [searchQuery, setSearchQuery] = useState('');
   const [isNight, setIsNight] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
+  const [isSearchMode, setIsSearchMode] = useState(false);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
