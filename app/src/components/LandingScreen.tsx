@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
 import * as Haptics from 'expo-haptics';
-import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 
 const { width, height } = Dimensions.get('window');
@@ -289,26 +289,39 @@ export default function LandingScreen({  pages,
   const cardColor = theme === 'light' ? '#f2f2f7' : '#1c1c1e';
   const accentColor = Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_400') : textColor;
 
-  const scrollY = useSharedValue(0);
+  const handleDeleteFavorites = useCallback(() => {
+     if (selectedItems.length === 0) return;
+     let remainingFavs = favorites;
+     if (selectedItems.includes('gps')) {
+        const { DeviceEventEmitter } = require('react-native');
+        DeviceEventEmitter.emit('remove_gps');
+     }
+     
+     const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
+     if (favIdsToRemove.length > 0 && setFavorites && favorites) {
+        remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
+        setFavorites(remainingFavs);
+        AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
+        const { DeviceEventEmitter } = require('react-native');
+        DeviceEventEmitter.emit('favorites_updated', remainingFavs);
+     }
+     
+     setIsEditMode(false);
+     setSelectedItems([]);
+  }, [selectedItems, favorites, setFavorites]);
 
-  const largeTitleStyle = useAnimatedStyle(() => {
-    return {
-      opacity: Math.max(0, 1 - scrollY.value / 60),
-      transform: [
-        { translateY: -scrollY.value * 0.5 },
-        { scale: Math.max(0.85, 1 - scrollY.value / 300) }
-      ]
-    };
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
   });
 
-  const smallTitleStyle = useAnimatedStyle(() => {
-    // Fade in between scrollY 40 and 80
-    let opacity = (scrollY.value - 40) / 40;
-    if (opacity < 0) opacity = 0;
-    if (opacity > 1) opacity = 1;
+  const smallHeaderStyle = useAnimatedStyle(() => {
+    const isVisible = scrollY.value > 90;
     return {
-      opacity,
-      transform: [{ translateY: scrollY.value < 40 ? 10 : 0 }]
+      opacity: withTiming(isVisible ? 1 : 0, { duration: 200 }),
+      transform: [{ translateY: isVisible ? 0 : -100 }],
     };
   });
 
@@ -322,74 +335,45 @@ export default function LandingScreen({  pages,
         <Cloud top={height * 0.08} width={144} height={72} duration={120000} delay={36000} isNight={true} />
       </View>
 
-      {/* Fixed Sticky Top Bar (One UI Action Row) */}
-      <Animated.View style={[{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 }]}>
-        {/* Left side: Small Title that fades in */}
-        {isEditMode ? (
+      {/* Main Content (OneUI Dashboard style - Pure Black) */}
+      <View style={{ flex: 1, alignItems: 'center', paddingTop: 0 }}>
+        
+        {/* Small Header (Samsung One UI style) */}
+        <Animated.View style={[{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, smallHeaderStyle]}>
+          <Text style={{ color: accentColor, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }}>
+            {isEditMode ? `${selectedItems.length} selected` : 'rainiX'}
+          </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View 
-              className={`w-5 h-5 rounded-full border-2 items-center justify-center mr-2 ${selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
-              style={selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? { backgroundColor: accentColor } : {}}
-            >
-              {selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 && <Feather name="check" size={14} color={bgColor} />}
-            </View>
-            <Animated.Text style={[{ fontSize: 20, fontWeight: '600', color: accentColor }, smallTitleStyle]}>
-              {selectedItems.length} selected
-            </Animated.Text>
+            {isEditMode ? (
+              <>
+                <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }} style={{ marginRight: 20 }}>
+                  <Text style={{ color: accentColor, fontSize: 16, fontWeight: '500' }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  onPress={handleDeleteFavorites}
+                  style={{ opacity: selectedItems.length > 0 ? 1 : 0.4 }}
+                >
+                  <Feather name="trash-2" size={20} color={accentColor} />
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
+                  <Feather name="search" size={20} color={accentColor} />
+                </TouchableOpacity>
+                <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
+                  <Feather name="more-vertical" size={20} color={accentColor} />
+                </TouchableOpacity>
+              </>
+            )}
           </View>
-        ) : (
-          <Animated.Text style={[{ fontSize: 24, fontWeight: '600', color: accentColor, letterSpacing: -0.5 }, smallTitleStyle]}>
-            rainiX
-          </Animated.Text>
-        )}
-
-        {/* Right side: Action Row */}
-        {isEditMode ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }} style={{ marginRight: 20 }}>
-              <Text style={{ color: accentColor, fontSize: 16, fontWeight: '500' }}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              onPress={() => {
-                 if (selectedItems.length === 0) return;
-                 let remainingFavs = favorites;
-                 if (selectedItems.includes('gps')) {
-                    const { DeviceEventEmitter } = require('react-native');
-                    DeviceEventEmitter.emit('remove_gps');
-                 }
-                 const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
-                 if (favIdsToRemove.length > 0 && setFavorites && favorites) {
-                    remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
-                    setFavorites(remainingFavs);
-                    AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
-                    const { DeviceEventEmitter } = require('react-native');
-                    DeviceEventEmitter.emit('favorites_updated', remainingFavs);
-                 }
-                 setIsEditMode(false);
-                 setSelectedItems([]);
-              }}
-              style={{ opacity: selectedItems.length > 0 ? 1 : 0.4 }}
-            >
-              <Feather name="trash-2" size={22} color={accentColor} />
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View className="flex-row items-center">
-            <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
-              <Feather name="search" size={22} color={accentColor} />
-            </TouchableOpacity>
-            <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
-              <Feather name="more-vertical" size={22} color={accentColor} />
-            </TouchableOpacity>
-          </View>
-        )}
-      </Animated.View>
-
-      {/* Main Content with Scrollable Header */}
-      <View style={{ flex: 1, paddingHorizontal: 16 }}>
+        </Animated.View>
+        
+        {/* Cards List using DraggableFlatList */}
         <View className="flex-1 w-full z-10">
           <DraggableFlatList
-            onScrollOffsetChange={(offset) => { scrollY.value = offset; }}
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
             data={safePages.filter((p: any) => p.type === 'fav')}
             onDragBegin={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
             onDragEnd={({ data }) => {
@@ -400,14 +384,28 @@ export default function LandingScreen({  pages,
               }
             }}
             keyExtractor={(item: any) => item.id}
-            contentContainerStyle={{ paddingBottom: 64, paddingTop: 110 }}
+            contentContainerStyle={{ paddingBottom: 64, paddingTop: 110, paddingHorizontal: 16 }}
             ListHeaderComponent={() => (
               <View className="w-full">
-                {/* Scrollable Large Title Area (One UI) */}
-                <Animated.View style={[{ paddingBottom: 32, alignItems: 'flex-start' }, largeTitleStyle]}>
-                  {isEditMode ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {/* Title & AI Button / Edit Mode Header */}
+                {isEditMode ? (
+                  <>
+                    <Text 
+                      style={{
+                        fontSize: 42,
+                        fontWeight: '600',
+                        color: accentColor,
+                        textAlign: 'center',
+                        marginBottom: 80,
+                        letterSpacing: -0.5,
+                      }}
+                    >
+                      {selectedItems.length} selected
+                    </Text>
+
+                    <View className="w-full flex-row justify-between items-center px-4 mb-12 z-10">
                       <TouchableOpacity 
+                        className="items-center"
                         onPress={() => {
                           const itemsCount = safePages.filter((p:any) => p.type !== 'landing').length;
                           if (selectedItems.length === itemsCount) {
@@ -417,37 +415,66 @@ export default function LandingScreen({  pages,
                             setSelectedItems(allIds);
                           }
                         }}
-                        style={{ flexDirection: 'row', alignItems: 'center' }}
                       >
                         <View 
-                          className={`w-6 h-6 rounded-full border-2 items-center justify-center mr-3 ${selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
+                          className={`w-6 h-6 rounded-full border-2 items-center justify-center mb-1 ${selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
                           style={selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? { backgroundColor: accentColor } : {}}
                         >
                           {selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 && <Feather name="check" size={16} color={bgColor} />}
                         </View>
-                        <Text style={{ fontSize: 42, fontWeight: '600', color: accentColor, letterSpacing: -0.5 }}>
-                          {selectedItems.length} selected
-                        </Text>
+                        <Text style={{ color: textColor, fontSize: 12 }}>All</Text>
                       </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }} style={{ marginRight: 20 }}>
+                          <Text style={{ color: accentColor, fontSize: 18, fontWeight: '500' }}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                          onPress={handleDeleteFavorites}
+                          style={{ opacity: selectedItems.length > 0 ? 1 : 0.4 }}
+                        >
+                          <Feather name="trash-2" size={22} color={accentColor} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                  ) : (
-                    <>
-                      <Text style={{ fontSize: 42, fontWeight: '600', color: accentColor, letterSpacing: -0.5, marginBottom: 12 }}>
-                        rainiX
-                      </Text>
-                      <TouchableOpacity 
-                        onPress={() => router.push('/ai')}
-                        className="rounded-full px-5 py-2 flex-row items-center"
-                        style={{ backgroundColor: cardColor, alignSelf: 'flex-start' }}
-                        activeOpacity={0.7}
-                      >
-                        <Feather name="arrow-up-right" size={14} color={accentColor} style={{ marginRight: 6 }} />
-                        <Text style={{ color: accentColor, fontWeight: '500', fontSize: 14 }}>rainiX AI</Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
-                </Animated.View>
+                  </>
+                ) : (
+                  <>
+                    <Text 
+                      style={{
+                        fontSize: 42,
+                        fontWeight: '600',
+                        color: accentColor,
+                        textAlign: 'center',
+                        marginBottom: 12,
+                        letterSpacing: -0.5,
+                      }}
+                    >
+                      rainiX
+                    </Text>
 
+                    <TouchableOpacity 
+                      onPress={() => router.push('/ai')}
+                      className="rounded-full px-5 py-2 flex-row items-center self-center mb-8 z-10"
+                      style={{ backgroundColor: cardColor }}
+                      activeOpacity={0.7}
+                    >
+                      <Feather name="arrow-up-right" size={14} color={accentColor} style={{ marginRight: 6 }} />
+                      <Text style={{ color: accentColor, fontWeight: '500', fontSize: 14 }}>rainiX AI</Text>
+                    </TouchableOpacity>
+
+                    {/* Action Row */}
+                    <View className="w-full flex-row justify-end items-center px-2 mb-6 z-10">
+                      <View className="flex-row items-center">
+                        <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
+                          <Feather name="search" size={22} color={accentColor} />
+                        </TouchableOpacity>
+                        <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
+                          <Feather name="more-vertical" size={22} color={accentColor} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </>
+                )}
                 {safePages.filter((p: any) => p.type !== 'landing').length === 0 && (
                    <View className="items-center py-10 opacity-50">
                       <Text className="text-white text-lg">No pages added yet.</Text>
