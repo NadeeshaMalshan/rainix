@@ -325,6 +325,21 @@ export default function LandingScreen({  pages,
     };
   });
 
+  const searchScrollY = useSharedValue(0);
+  const searchScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      searchScrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const smallSearchHeaderStyle = useAnimatedStyle(() => {
+    const isVisible = searchScrollY.value > 60;
+    return {
+      opacity: withTiming(isVisible ? 1 : 0, { duration: 200 }),
+      transform: [{ translateY: isVisible ? 0 : -100 }],
+    };
+  });
+
   return (
     <View style={{ flex: 1, backgroundColor: bgColor }}>
       
@@ -686,39 +701,62 @@ export default function LandingScreen({  pages,
 
       {/* Search Overlay (OneUI 8.5 Design) */}
       {isSearchMode && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000000', zIndex: 100 }}>
-          {/* Header & Search Bar */}
-          <View className="px-2 pt-16 pb-2 flex-row items-center">
-             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-3 mr-1" activeOpacity={0.7}>
-               <Feather name="chevron-left" size={32} color="white" />
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
+          
+          {/* Small Fixed Header */}
+          <Animated.View style={[{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]} pointerEvents="box-none">
+             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2 mr-1" activeOpacity={0.7}>
+               <Feather name="chevron-left" size={32} color={textColor} />
              </TouchableOpacity>
-             <View className="flex-1 flex-row items-center bg-[#1c1c1e] rounded-full px-4 py-3 mr-4">
-               <TextInput 
-                 className="flex-1 text-white text-lg font-medium"
-                 placeholder="Search city or river"
-                 placeholderTextColor="#808080"
-                 value={searchQuery}
-                 onChangeText={setSearchQuery}
-                 onFocus={() => setIsFocused(true)}
-                 autoFocus={true}
-                 onSubmitEditing={() => handleSearchSubmit(searchQuery)}
-                 cursorColor="#3A82F6"
-               />
-               {searchQuery.length > 0 && (
-                 <TouchableOpacity onPress={() => setSearchQuery('')} className="p-1">
-                   <MaterialIcons name="cancel" size={20} color="#808080" />
-                 </TouchableOpacity>
-               )}
+             <View style={{ backgroundColor: cardColor }} className="flex-1 flex-row items-center rounded-full px-4 py-2 ml-2">
+                <Feather name="search" size={20} color={mutedTextColor} />
+                <Text style={{ color: textColor, marginLeft: 12, fontSize: 16, fontWeight: '500' }}>
+                  {searchQuery.length > 0 ? searchQuery : 'Search...'}
+                </Text>
              </View>
-          </View>
+          </Animated.View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <Animated.ScrollView 
+            onScroll={searchScrollHandler}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled" 
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 110, paddingBottom: 40 }}
+          >
+             {/* Large Header */}
+             <View style={{ marginBottom: 24 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16, marginLeft: -8 }}>
+                  <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2 mr-2" activeOpacity={0.7}>
+                    <Feather name="chevron-left" size={36} color={textColor} />
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 42, fontWeight: '600', color: accentColor, letterSpacing: -0.5 }}>Search</Text>
+                </View>
+                <View style={{ backgroundColor: cardColor }} className="w-full flex-row items-center rounded-full px-4 py-3">
+                  <Feather name="search" size={20} color={mutedTextColor} />
+                  <TextInput 
+                    style={{ color: textColor }}
+                    className="flex-1 text-lg font-medium ml-3"
+                    placeholder="Search city or river"
+                    placeholderTextColor={mutedTextColor}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    onFocus={() => setIsFocused(true)}
+                    autoFocus={true}
+                    onSubmitEditing={() => handleSearchSubmit(searchQuery)}
+                    cursorColor={accentColor}
+                  />
+                  {searchQuery.length > 0 && (
+                    <TouchableOpacity onPress={() => setSearchQuery('')} className="p-1">
+                      <MaterialIcons name="cancel" size={20} color={mutedTextColor} />
+                    </TouchableOpacity>
+                  )}
+                </View>
+             </View>
             {searchQuery.trim().length < 2 ? (
                <View>
                   {/* Favorites */}
                   {favorites.length > 0 && (
                     <View className="mb-6">
-                      <Text className="text-[#808080] text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Favorites</Text>
+                      <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Favorites</Text>
                       {favorites.map((item, idx) => (
                          <TouchableOpacity 
                            key={`fav-${idx}`} 
@@ -726,8 +764,8 @@ export default function LandingScreen({  pages,
                            activeOpacity={0.7}
                            onPress={() => { setSearchQuery(item.query); handleSearchSubmit(item.query, false); }}
                          >
-                           <MaterialIcons name="favorite" size={22} color="#808080" style={{ marginRight: 16 }} />
-                           <Text className="text-white text-[17px] font-medium">{item.name}</Text>
+                           <MaterialIcons name="favorite" size={22} color={mutedTextColor} style={{ marginRight: 16 }} />
+                           <Text style={{ color: textColor, fontSize: 17, fontWeight: '500' }}>{item.name}</Text>
                          </TouchableOpacity>
                       ))}
                     </View>
@@ -735,7 +773,7 @@ export default function LandingScreen({  pages,
 
                   {/* Recent Searches */}
                   <View className="mb-6">
-                    <Text className="text-[#808080] text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Recent searches</Text>
+                    <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Recent searches</Text>
                     {recentSearches.map((item, idx) => (
                        <TouchableOpacity 
                          key={idx} 
@@ -743,10 +781,10 @@ export default function LandingScreen({  pages,
                          activeOpacity={0.7}
                          onPress={() => { setSearchQuery(item.query); handleSearchSubmit(item.query, item.isRiver); }}
                        >
-                         <MaterialIcons name="history" size={24} color="#808080" style={{ marginRight: 16 }} />
+                         <MaterialIcons name="history" size={24} color={mutedTextColor} style={{ marginRight: 16 }} />
                          <View style={{ flex: 1 }}>
-                           <Text className="text-white text-[17px] font-medium">{item.name}</Text>
-                           {item.coords && <Text className="text-[#808080] text-[13px] mt-0.5">{item.coords}</Text>}
+                           <Text style={{ color: textColor, fontSize: 17, fontWeight: '500' }}>{item.name}</Text>
+                           {item.coords && <Text style={{ color: mutedTextColor, fontSize: 13, marginTop: 2 }}>{item.coords}</Text>}
                          </View>
                        </TouchableOpacity>
                     ))}
@@ -754,7 +792,7 @@ export default function LandingScreen({  pages,
                </View>
             ) : showSuggestions && suggestions.length > 0 ? (
                <View className="mb-6">
-                  <Text className="text-[#808080] text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Search results</Text>
+                  <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Search results</Text>
                   {suggestions.map((s, idx) => (
                      <TouchableOpacity 
                        key={idx} 
@@ -762,21 +800,21 @@ export default function LandingScreen({  pages,
                        activeOpacity={0.7}
                        onPress={() => { setSearchQuery(s.name); handleSearchSubmit(s.name, s.isRiver); }}
                      >
-                       <MaterialIcons name="location-on" size={24} color="#808080" style={{ marginRight: 16 }} />
+                       <MaterialIcons name="location-on" size={24} color={mutedTextColor} style={{ marginRight: 16 }} />
                        <View style={{ flex: 1 }}>
-                         <Text className="text-white text-[17px] font-medium">{s.name}</Text>
-                         <Text className="text-[#808080] text-[13px] mt-0.5">{s.admin1 ? `${s.admin1}, ` : ''}{s.country}</Text>
+                         <Text style={{ color: textColor, fontSize: 17, fontWeight: '500' }}>{s.name}</Text>
+                         <Text style={{ color: mutedTextColor, fontSize: 13, marginTop: 2 }}>{s.admin1 ? `${s.admin1}, ` : ''}{s.country}</Text>
                        </View>
                      </TouchableOpacity>
                   ))}
                </View>
             ) : (
                <View className="pt-20 items-center">
-                  <MaterialIcons name="search-off" size={48} color="#333333" />
-                  <Text className="text-[#808080] text-[15px] mt-4">No results found</Text>
+                  <MaterialIcons name="search-off" size={48} color={mutedTextColor} />
+                  <Text style={{ color: mutedTextColor, fontSize: 15, marginTop: 16 }}>No results found</Text>
                </View>
             )}
-          </ScrollView>
+          </Animated.ScrollView>
         </View>
       )}
       
