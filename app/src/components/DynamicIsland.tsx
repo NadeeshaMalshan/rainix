@@ -324,14 +324,21 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
               </View>
             ) : (
               <View style={styles.topBarInner}>
-                <View style={{ width: 36 }} />
-                <Text style={styles.cityNameLarge}>{city}</Text>
-                <TouchableOpacity onPress={() => {
-                  DeviceEventEmitter.emit('open_search_overlay');
-                  router.push('/');
-                }} style={styles.iconBtn}>
-                  <MaterialIcons name="search" size={28} color="white" />
+                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+                  <MaterialIcons name="arrow-back" size={28} color="white" />
                 </TouchableOpacity>
+                <Text style={styles.cityNameLarge}>{city}</Text>
+                <View style={{ flexDirection: 'row' }}>
+                  <TouchableOpacity onPress={toggleFavorite} style={styles.iconBtn}>
+                    <MaterialIcons name={isFavorite ? "favorite" : "favorite-border"} size={26} color={isFavorite ? "#f43f5e" : "white"} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => {
+                    DeviceEventEmitter.emit('open_search_overlay');
+                    router.push('/');
+                  }} style={styles.iconBtn}>
+                    <MaterialIcons name="search" size={28} color="white" />
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </Animated.View>

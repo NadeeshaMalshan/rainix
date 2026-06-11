@@ -296,17 +296,6 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
       <LinearGradient colors={getBackgroundGradient(riverState) as [string, string]} style={{ flex: 1 }}>
 
-        {isStandalone && (
-          <View style={{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="box-none">
-            <TouchableOpacity onPress={() => router.back()} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
-              <Feather name="chevron-left" size={28} color="white" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={toggleFavorite} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
-              <MaterialIcons name={isFavorite ? "star" : "star-border"} size={28} color={isFavorite ? "#FFD700" : "white"} />
-            </TouchableOpacity>
-          </View>
-        )}
-
         <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} style={{ zIndex: 10 }}>
           <View style={{ height: 110 }} />
 

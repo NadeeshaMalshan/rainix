@@ -678,19 +678,6 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
   return (
     <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
         <LinearGradient colors={getBackgroundGradient(weatherState) as [string, string, ...string[]]} style={{ flex: 1 }}>
-      
-      {/* Standalone Navigation Bar */}
-      {isStandalone && (
-        <View style={{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="box-none">
-          <TouchableOpacity onPress={() => router.back()} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
-            <Feather name="chevron-left" size={28} color="white" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={toggleFavorite} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
-            <MaterialIcons name={isFavorite ? "star" : "star-border"} size={28} color={isFavorite ? "#FFD700" : "white"} />
-          </TouchableOpacity>
-        </View>
-      )}
-
       {/* Background Weather Effects wrapped in absolute zIndex container */}
       <View style={[StyleSheet.absoluteFill, { zIndex: 1 }]} pointerEvents="none">
         {isActive && ['clear_night', 'partly_cloudy_night'].includes(weatherState) && <StarEffect scrollY={scrollY} />}
