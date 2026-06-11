@@ -114,12 +114,10 @@ const Bird = ({ top, delay, duration, scale }: any) => {
   );
 };
 
-export default function LandingScreen({  pages,
-  scrollToPage,
-  favorites,
-  setFavorites
-}: any) {
+export default function LandingScreen() {
   const router = useRouter();
+  const [hasGps, setHasGps] = useState(false);
+  const [favorites, setFavorites] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isNight, setIsNight] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
@@ -133,14 +131,66 @@ export default function LandingScreen({  pages,
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
 
   useEffect(() => {
-    const listener = DeviceEventEmitter.addListener('open_search_overlay', () => {
-      scrollToPage?.(0);
+    const loadData = async () => {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        setHasGps(status === 'granted');
+        
+        const savedFavs = await AsyncStorage.getItem('rainix_favorites');
+        if (savedFavs) {
+          setFavorites(JSON.parse(savedFavs));
+        }
+      } catch (e) {}
+    };
+    loadData();
+
+    const favListener = DeviceEventEmitter.addListener('favorites_updated', (newFavs) => {
+      setFavorites(newFavs);
+    });
+    const gpsListener = DeviceEventEmitter.addListener('gps_granted', () => {
+      setHasGps(true);
+    });
+    const removeGpsListener = DeviceEventEmitter.addListener('remove_gps', () => {
+      setHasGps(false);
+    });
+
+    const searchListener = DeviceEventEmitter.addListener('open_search_overlay', () => {
       setIsSearchMode(true);
     });
-    return () => listener.remove();
-  }, [scrollToPage]);
 
-  const safePages = pages || [{ type: 'landing', id: 'landing' }];  useEffect(() => {
+    return () => {
+      favListener.remove();
+      gpsListener.remove();
+      removeGpsListener.remove();
+      searchListener.remove();
+    };
+  }, []);
+
+  const safePages = [{ type: 'landing', id: 'landing' }];
+  if (hasGps) safePages.push({ type: 'gps', id: 'gps' });
+  favorites.forEach((fav: any) => safePages.push({ type: 'fav', name: fav.name, id: `fav-${fav.name}`, isRiver: fav.isRiver } as any));
+
+  useEffect(() => {
+    const loadWeathers = async () => {
+      const weathers: Record<string, any> = {};
+      for (const p of safePages) {
+        if (p.type === 'landing') continue;
+        
+        let cacheKey = '';
+        if (p.type === 'gps') cacheKey = 'rainix_cache_gps';
+        else if (p.type === 'fav') cacheKey = p.isRiver ? `rainix_river_cache_${p.name}` : `rainix_cache_${p.name}`;
+        
+        try {
+          const cached = await AsyncStorage.getItem(cacheKey);
+          if (cached) {
+            weathers[p.id] = JSON.parse(cached);
+          }
+        } catch (e) {}
+      }
+      setPageWeathers(weathers);
+    };
+    loadWeathers();
+  }, [hasGps, favorites]);
     const loadWeathers = async () => {
       if (!pages) return;
       const weathers: Record<string, any> = {};
@@ -538,10 +588,7 @@ export default function LandingScreen({  pages,
                             }
                             return;
                           }
-                          if (scrollToPage && pages) {
-                            const idx = pages.findIndex((page: any) => page.id === p.id);
-                            if (idx !== -1) scrollToPage(idx);
-                          }
+                          router.push('/weather?gps=true');
                         }}
                         activeOpacity={0.8}
                         className="w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center"
@@ -652,9 +699,10 @@ export default function LandingScreen({  pages,
                         }
                         return;
                       }
-                      if (scrollToPage && pages) {
-                        const idx = pages.findIndex((page: any) => page.id === p.id);
-                        if (idx !== -1) scrollToPage(idx);
+                      if (isRiver) {
+                        router.push(`/river?query=${encodeURIComponent(p.name)}`);
+                      } else {
+                        router.push(`/weather?city=${encodeURIComponent(p.name)}`);
                       }
                     }}
                     activeOpacity={0.8}
