@@ -712,13 +712,13 @@ export default function LandingScreen({  pages,
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
           
           {/* Small Fixed Header */}
-          <Animated.View style={[{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]} pointerEvents="box-none">
-             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2 mr-1" activeOpacity={0.7}>
+          <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
+             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2 mr-1" activeOpacity={0.7} style={{ marginLeft: -8 }}>
                <Feather name="chevron-left" size={32} color={textColor} />
              </TouchableOpacity>
              <View style={{ backgroundColor: cardColor }} className="flex-1 flex-row items-center rounded-full px-4 py-2 ml-2">
                 <Feather name="search" size={20} color={mutedTextColor} />
-                <Text style={{ color: textColor, marginLeft: 12, fontSize: 16, fontWeight: '500' }}>
+                <Text style={{ color: textColor, marginLeft: 12, fontSize: 16, fontWeight: '500' }} numberOfLines={1}>
                   {searchQuery.length > 0 ? searchQuery : 'Search...'}
                 </Text>
              </View>
