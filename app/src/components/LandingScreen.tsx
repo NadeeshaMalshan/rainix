@@ -114,10 +114,12 @@ const Bird = ({ top, delay, duration, scale }: any) => {
   );
 };
 
-export default function LandingScreen() {
+export default function LandingScreen({  pages,
+  scrollToPage,
+  favorites,
+  setFavorites
+}: any) {
   const router = useRouter();
-  const [hasGps, setHasGps] = useState(false);
-  const [favorites, setFavorites] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isNight, setIsNight] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
@@ -131,49 +133,18 @@ export default function LandingScreen() {
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const { status } = await Location.getForegroundPermissionsAsync();
-        setHasGps(status === 'granted');
-        
-        const savedFavs = await AsyncStorage.getItem('rainix_favorites');
-        if (savedFavs) {
-          setFavorites(JSON.parse(savedFavs));
-        }
-      } catch (e) {}
-    };
-    loadData();
-
-    const favListener = DeviceEventEmitter.addListener('favorites_updated', (newFavs) => {
-      setFavorites(newFavs);
-    });
-    const gpsListener = DeviceEventEmitter.addListener('gps_granted', () => {
-      setHasGps(true);
-    });
-    const removeGpsListener = DeviceEventEmitter.addListener('remove_gps', () => {
-      setHasGps(false);
-    });
-
-    const searchListener = DeviceEventEmitter.addListener('open_search_overlay', () => {
+    const listener = DeviceEventEmitter.addListener('open_search_overlay', () => {
+      scrollToPage?.(0);
       setIsSearchMode(true);
     });
+    return () => listener.remove();
+  }, [scrollToPage]);
 
-    return () => {
-      favListener.remove();
-      gpsListener.remove();
-      removeGpsListener.remove();
-      searchListener.remove();
-    };
-  }, []);
-
-  const safePages = [{ type: 'landing', id: 'landing' }];
-  if (hasGps) safePages.push({ type: 'gps', id: 'gps' });
-  favorites.forEach((fav: any) => safePages.push({ type: 'fav', name: fav.name, id: `fav-${fav.name}`, isRiver: fav.isRiver } as any));
-
-  useEffect(() => {
+  const safePages = pages || [{ type: 'landing', id: 'landing' }];  useEffect(() => {
     const loadWeathers = async () => {
+      if (!pages) return;
       const weathers: Record<string, any> = {};
-      for (const p of safePages) {
+      for (const p of pages) {
         if (p.type === 'landing') continue;
         
         let cacheKey = '';
@@ -190,8 +161,7 @@ export default function LandingScreen() {
       setPageWeathers(weathers);
     };
     loadWeathers();
-  }, [hasGps, favorites]);
-
+  }, [pages]);
 
   useEffect(() => {
     const checkTime = () => {
@@ -568,7 +538,10 @@ export default function LandingScreen() {
                             }
                             return;
                           }
-                          router.push('/weather?gps=true');
+                          if (scrollToPage && pages) {
+                            const idx = pages.findIndex((page: any) => page.id === p.id);
+                            if (idx !== -1) scrollToPage(idx);
+                          }
                         }}
                         activeOpacity={0.8}
                         className="w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center"
@@ -679,10 +652,9 @@ export default function LandingScreen() {
                         }
                         return;
                       }
-                      if (isRiver) {
-                        router.push(`/river?query=${encodeURIComponent(p.name)}`);
-                      } else {
-                        router.push(`/weather?city=${encodeURIComponent(p.name)}`);
+                      if (scrollToPage && pages) {
+                        const idx = pages.findIndex((page: any) => page.id === p.id);
+                        if (idx !== -1) scrollToPage(idx);
                       }
                     }}
                     activeOpacity={0.8}
@@ -741,7 +713,7 @@ export default function LandingScreen() {
           
           {/* Small Fixed Header */}
           <Animated.View style={[{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]} pointerEvents="box-none">
-             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2 mr-1" activeOpacity={0.7}>
+             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2 mr-1" activeOpacity={0.7}>
                <Feather name="chevron-left" size={32} color={textColor} />
              </TouchableOpacity>
              <View style={{ backgroundColor: cardColor }} className="flex-1 flex-row items-center rounded-full px-4 py-2 ml-2">
@@ -763,7 +735,7 @@ export default function LandingScreen() {
                 <Text style={{ fontSize: 32, fontWeight: '600', color: accentColor, textAlign: 'center', marginBottom: 48, letterSpacing: -0.5 }}>Search</Text>
                 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); }} className="p-2" activeOpacity={0.7} style={{ marginLeft: -8, marginRight: 8 }}>
+                  <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2" activeOpacity={0.7} style={{ marginLeft: -8, marginRight: 8 }}>
                     <Feather name="chevron-left" size={28} color={accentColor} />
                   </TouchableOpacity>
                   <TextInput 
