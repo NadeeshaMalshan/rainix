@@ -13,7 +13,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           animation: 'slide_from_right',
-          contentStyle: { backgroundColor: 'black' },
+          contentStyle: { backgroundColor: 'black' }
         }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="weather" />

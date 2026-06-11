@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Dimensions, Platform, Keyboard, StyleSheet, ScrollView, PlatformColor, DeviceEventEmitter } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Dimensions, Platform, Keyboard, StyleSheet, ScrollView, PlatformColor, DeviceEventEmitter, Modal } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
 import * as Haptics from 'expo-haptics';
-import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler, interpolate, Extrapolation, SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler, interpolate, Extrapolation } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 
 const { width, height } = Dimensions.get('window');
@@ -755,8 +755,8 @@ export default function LandingScreen({  pages,
       </View>
 
       {/* Search Overlay (OneUI 8.5 Design) */}
-      {isSearchMode && (
-        <Animated.View entering={SlideInRight} exiting={SlideOutRight} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
+      <Modal visible={isSearchMode} animationType="slide" transparent={true} onRequestClose={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }}>
+        <View style={{ flex: 1, backgroundColor: bgColor, zIndex: 100 }}>
           
           {/* Small Fixed Header */}
           <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
@@ -876,8 +876,8 @@ export default function LandingScreen({  pages,
                </View>
             )}
           </Animated.ScrollView>
-        </Animated.View>
-      )}
+        </View>
+      </Modal>
       
       {/* Removed LinearGradient closing tag as we are using pure View now */}
     </View>
