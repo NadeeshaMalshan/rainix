@@ -371,14 +371,7 @@ export default function LandingScreen({  pages,
             </TouchableOpacity>
 
             {/* Action Row */}
-            <View className="w-full flex-row justify-between items-center px-2 mb-6 z-10">
-              <TouchableOpacity onPress={() => {
-                if (scrollToPage && pages && pages.length > 1) {
-                  scrollToPage(1); // Back to GPS or first fav
-                }
-              }} className="p-2" activeOpacity={0.7}>
-                <Feather name="chevron-left" size={28} color={accentColor} />
-              </TouchableOpacity>
+            <View className="w-full flex-row justify-end items-center px-2 mb-6 z-10">
               <View className="flex-row items-center">
                 <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
                   <Feather name="search" size={22} color={accentColor} />
