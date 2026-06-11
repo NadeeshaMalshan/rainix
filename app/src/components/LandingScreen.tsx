@@ -287,6 +287,7 @@ export default function LandingScreen({  pages,
   const textColor = theme === 'light' ? '#000000' : '#ffffff';
   const mutedTextColor = theme === 'light' ? '#666666' : '#a0a0a0';
   const cardColor = theme === 'light' ? '#f2f2f7' : '#1c1c1e';
+  const accentColor = Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_400') : textColor;
 
   return (
     <View style={{ flex: 1, backgroundColor: bgColor }}>
@@ -350,7 +351,7 @@ export default function LandingScreen({  pages,
               style={{
                 fontSize: 42,
                 fontWeight: '600',
-                color: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_400') : textColor,
+                color: accentColor,
                 textAlign: 'center',
                 marginBottom: 12,
                 letterSpacing: -0.5,
@@ -365,8 +366,8 @@ export default function LandingScreen({  pages,
               style={{ backgroundColor: cardColor }}
               activeOpacity={0.7}
             >
-              <Feather name="arrow-up-right" size={14} color={textColor} style={{ marginRight: 6 }} />
-              <Text style={{ color: textColor, fontWeight: '500', fontSize: 14 }}>rainiX AI</Text>
+              <Feather name="arrow-up-right" size={14} color={accentColor} style={{ marginRight: 6 }} />
+              <Text style={{ color: accentColor, fontWeight: '500', fontSize: 14 }}>rainiX AI</Text>
             </TouchableOpacity>
 
             {/* Action Row */}
@@ -376,14 +377,14 @@ export default function LandingScreen({  pages,
                   scrollToPage(1); // Back to GPS or first fav
                 }
               }} className="p-2" activeOpacity={0.7}>
-                <Feather name="chevron-left" size={28} color={textColor} />
+                <Feather name="chevron-left" size={28} color={accentColor} />
               </TouchableOpacity>
               <View className="flex-row items-center">
                 <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
-                  <Feather name="search" size={22} color={textColor} />
+                  <Feather name="search" size={22} color={accentColor} />
                 </TouchableOpacity>
                 <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
-                  <Feather name="more-vertical" size={22} color={textColor} />
+                  <Feather name="more-vertical" size={22} color={accentColor} />
                 </TouchableOpacity>
               </View>
             </View>
