@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
 import * as Haptics from 'expo-haptics';
-import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler, interpolate, Extrapolation } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 
 const { width, height } = Dimensions.get('window');
