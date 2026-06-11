@@ -42,6 +42,7 @@ export default function HourlyForecast({ hourlyData }: { hourlyData: any[] }) {
 
         <ScrollView 
           horizontal 
+          nestedScrollEnabled={true}
           showsHorizontalScrollIndicator={false} 
           contentContainerStyle={{ flexDirection: 'row', position: 'relative', paddingTop: 8, paddingBottom: 8, paddingRight: 16 }}
         >
@@ -114,6 +115,7 @@ export default function HourlyForecast({ hourlyData }: { hourlyData: any[] }) {
         
         <ScrollView 
           horizontal 
+          nestedScrollEnabled={true}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ flexDirection: 'row', alignItems: 'flex-end', height: 128, paddingTop: 16, paddingRight: 16 }}
         >
