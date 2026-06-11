@@ -800,6 +800,12 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
               radarUrl={cityData?.radar?.tileUrl} 
             />
 
+            {(cityData?.weather?.time || cityData?.weather?.weather?.time) ? (
+              <Text className="text-white/40 text-xs text-center mt-4 mb-4">
+                Last updated: {new Date(cityData?.weather?.weather?.time || cityData?.weather?.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
+              </Text>
+            ) : null}
+
           </View>
         )}
       </Animated.ScrollView>
