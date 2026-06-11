@@ -339,35 +339,34 @@ export default function LandingScreen({  pages,
                 </View>
                 <Text style={{ color: textColor, fontSize: 12 }}>All</Text>
               </TouchableOpacity>
-              <View className="flex-row items-center">
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }} style={{ marginRight: 20 }}>
+                  <Text style={{ color: accentColor, fontSize: 18, fontWeight: '500' }}>Cancel</Text>
+                </TouchableOpacity>
                 <TouchableOpacity 
                   onPress={() => {
-                    if (selectedItems.length === 0) return;
-                    let remainingFavs = favorites;
-                    if (selectedItems.includes('gps')) {
-                       const { DeviceEventEmitter } = require('react-native');
-                       DeviceEventEmitter.emit('remove_gps');
-                    }
-                    
-                    const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
-                    if (favIdsToRemove.length > 0 && setFavorites && favorites) {
-                       remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
-                       setFavorites(remainingFavs);
-                       AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
-                       const { DeviceEventEmitter } = require('react-native');
-                       DeviceEventEmitter.emit('favorites_updated', remainingFavs);
-                    }
-                    
-                    setIsEditMode(false);
-                    setSelectedItems([]);
+                     if (selectedItems.length === 0) return;
+                     let remainingFavs = favorites;
+                     if (selectedItems.includes('gps')) {
+                        const { DeviceEventEmitter } = require('react-native');
+                        DeviceEventEmitter.emit('remove_gps');
+                     }
+                     
+                     const favIdsToRemove = selectedItems.filter(id => id !== 'gps').map(id => id.replace('fav-', ''));
+                     if (favIdsToRemove.length > 0 && setFavorites && favorites) {
+                        remainingFavs = favorites.filter((f:any) => !favIdsToRemove.includes(f.name));
+                        setFavorites(remainingFavs);
+                        AsyncStorage.setItem('rainix_favorites', JSON.stringify(remainingFavs));
+                        const { DeviceEventEmitter } = require('react-native');
+                        DeviceEventEmitter.emit('favorites_updated', remainingFavs);
+                     }
+                     
+                     setIsEditMode(false);
+                     setSelectedItems([]);
                   }}
-                  style={{ marginRight: 24, opacity: selectedItems.length > 0 ? 1 : 0.5 }}
-                  disabled={selectedItems.length === 0}
+                  style={{ opacity: selectedItems.length > 0 ? 1 : 0.4 }}
                 >
-                  <Text style={{ color: '#ef4444', fontSize: 18, fontWeight: '500' }}>Delete</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }}>
-                  <Text style={{ color: accentColor, fontSize: 18, fontWeight: '500' }}>Cancel</Text>
+                  <Feather name="trash-2" size={22} color={accentColor} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -632,6 +631,7 @@ export default function LandingScreen({  pages,
             )}
           />
         </View>
+
 
       </View>
 
