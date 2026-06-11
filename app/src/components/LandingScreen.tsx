@@ -123,10 +123,9 @@ export default function LandingScreen({  pages,
   const [searchQuery, setSearchQuery] = useState('');
   const [isNight, setIsNight] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
-  const [isSearchMode, setIsSearchMode] = useState(false);
-  
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<any[]>([]);
   const [pageWeathers, setPageWeathers] = useState<Record<string, any>>({});
   const [isEditMode, setIsEditMode] = useState(false);
@@ -357,6 +356,15 @@ export default function LandingScreen({  pages,
   return (
     <View style={{ flex: 1, backgroundColor: bgColor }}>
       
+      {/* Menu Overlay */}
+      {isMenuOpen && (
+        <TouchableOpacity 
+          style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1000 }} 
+          activeOpacity={1} 
+          onPress={() => setIsMenuOpen(false)}
+        />
+      )}
+
       {/* Small subtle background clouds */}
       <View style={{ ...StyleSheet.absoluteFillObject, opacity: 0.3 }} pointerEvents="none">
         <Cloud top={height * 0.05} width={128} height={64} duration={80000} delay={0} isNight={true} />
@@ -390,9 +398,41 @@ export default function LandingScreen({  pages,
                 <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
                   <Feather name="search" size={20} color={accentColor} />
                 </TouchableOpacity>
-                <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => setIsMenuOpen(true)} className="p-2 ml-2" activeOpacity={0.7}>
                   <Feather name="more-vertical" size={20} color={accentColor} />
                 </TouchableOpacity>
+                
+                {/* Popup Menu */}
+                {isMenuOpen && (
+                  <View 
+                    style={{ 
+                      position: 'absolute', 
+                      top: 40, 
+                      right: 0, 
+                      backgroundColor: '#2A2A2A', 
+                      borderRadius: 24, 
+                      paddingVertical: 8,
+                      paddingHorizontal: 16,
+                      minWidth: 160,
+                      zIndex: 1001,
+                      shadowColor: '#000',
+                      shadowOffset: { width: 0, height: 4 },
+                      shadowOpacity: 0.3,
+                      shadowRadius: 8,
+                      elevation: 10
+                    }}
+                  >
+                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); setIsEditMode(true); }} style={{ paddingVertical: 12 }}>
+                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Select</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/notifications'); }} style={{ paddingVertical: 12 }}>
+                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Notifications</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/settings'); }} style={{ paddingVertical: 12 }}>
+                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Settings</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </>
             )}
           </View>
