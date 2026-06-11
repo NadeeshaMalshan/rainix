@@ -299,6 +299,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     return (
       <View className="flex-1 bg-black justify-center items-center">
         <ActivityIndicator size="large" color="#ffffff" />
+        <Text className="text-white/70 mt-4">Loading river data...</Text>
       </View>
     );
   }

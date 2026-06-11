@@ -751,7 +751,12 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
           />
         }
       >
-        {errorMsg ? (
+        {isLoading && !cityData ? (
+          <View className="flex-1 justify-center items-center mt-20">
+            <ActivityIndicator size="large" color="#ffffff" />
+            <Text className="text-white mt-4">Loading weather data...</Text>
+          </View>
+        ) : errorMsg ? (
           <View className="flex-1 justify-center items-center mt-20 bg-white/10 p-6 rounded-3xl border border-white/20">
              <MaterialIcons name="error-outline" size={48} color="#fca5a5" />
              <Text className="text-xl font-bold text-white mt-4">Connection Error</Text>
