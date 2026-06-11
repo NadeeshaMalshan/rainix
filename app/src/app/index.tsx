@@ -17,6 +17,7 @@ export default function App() {
   const [hasGps, setHasGps] = useState(false);
   const [favorites, setFavorites] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
+  const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
   const currentPageRef = useRef(0);
   useEffect(() => {
     currentPageRef.current = currentPage;
@@ -53,6 +54,7 @@ export default function App() {
     });
 
     const openSearchListener = DeviceEventEmitter.addListener('open_search_overlay', () => {
+      setIsSearchOverlayOpen(true);
       searchReturnPageRef.current = currentPageRef.current;
       if (scrollRef.current) {
         scrollRef.current.scrollTo({ x: 0, animated: true });
@@ -60,6 +62,7 @@ export default function App() {
     });
 
     const closeSearchListener = DeviceEventEmitter.addListener('close_search_overlay', () => {
+      setIsSearchOverlayOpen(false);
       if (searchReturnPageRef.current !== null && scrollRef.current) {
         scrollRef.current.scrollTo({ x: searchReturnPageRef.current * SCREEN_WIDTH, animated: true });
         searchReturnPageRef.current = null;
@@ -128,37 +131,39 @@ export default function App() {
       </ScrollView>
 
       {/* Pagination Indicator */}
-      <View style={{ position: 'absolute', bottom: 24, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, zIndex: 999, elevation: 100 }} pointerEvents="box-none">
-        {pages.map((p, idx) => {
-          const isActive = currentPage === idx;
-          
-          if (p.type === 'landing') {
+      {!isSearchOverlayOpen && (
+        <View style={{ position: 'absolute', bottom: 24, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, zIndex: 999, elevation: 100 }} pointerEvents="box-none">
+          {pages.map((p, idx) => {
+            const isActive = currentPage === idx;
+            
+            if (p.type === 'landing') {
+              return (
+                <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? 'white' : 'rgba(255,255,255,0.4)' }} />
+                </TouchableOpacity>
+              );
+            }
+            
+            if (p.type === 'gps') {
+              return (
+                <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <MaterialIcons 
+                    name="location-on" 
+                    size={14} 
+                    color={isActive ? "white" : "rgba(255,255,255,0.4)"} 
+                  />
+                </TouchableOpacity>
+              );
+            }
+            
             return (
               <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? 'white' : 'rgba(255,255,255,0.4)' }} />
               </TouchableOpacity>
             );
-          }
-          
-          if (p.type === 'gps') {
-            return (
-              <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <MaterialIcons 
-                  name="location-on" 
-                  size={14} 
-                  color={isActive ? "white" : "rgba(255,255,255,0.4)"} 
-                />
-              </TouchableOpacity>
-            );
-          }
-          
-          return (
-            <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? 'white' : 'rgba(255,255,255,0.4)' }} />
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+          })}
+        </View>
+      )}
     </View>
   );
 }

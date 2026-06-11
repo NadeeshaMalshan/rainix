@@ -488,7 +488,7 @@ export default function LandingScreen({  pages,
                     {/* Action Row */}
                     <View className="w-full flex-row justify-end items-center px-2 mb-6 z-10">
                       <View className="flex-row items-center">
-                        <TouchableOpacity onPress={() => setIsSearchMode(true)} className="p-2 ml-1" activeOpacity={0.7}>
+                        <TouchableOpacity onPress={() => { setIsSearchMode(true); DeviceEventEmitter.emit('open_search_overlay'); }} className="p-2 ml-1" activeOpacity={0.7}>
                           <Feather name="search" size={22} color={accentColor} />
                         </TouchableOpacity>
                         <TouchableOpacity className="p-2 ml-2" activeOpacity={0.7}>
@@ -761,16 +761,16 @@ export default function LandingScreen({  pages,
                   {/* Recent Searches (as chips in a card) */}
                   {recentSearches.length > 0 && (
                     <View style={{ backgroundColor: cardColor, borderRadius: 24, padding: 20, marginBottom: 24 }}>
-                      <Text style={{ color: mutedTextColor, fontSize: 14, fontWeight: '600', marginBottom: 16 }}>Recent searches</Text>
+                      <Text style={{ color: textColor, fontSize: 14, fontWeight: '600', marginBottom: 16 }}>Popular searches</Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                         {recentSearches.map((item, idx) => (
                            <TouchableOpacity 
                              key={idx} 
-                             style={{ borderWidth: 1, borderColor: theme === 'light' ? '#d1d1d6' : '#333333', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10 }}
+                             style={{ borderWidth: 1, borderColor: theme === 'light' ? '#d1d1d6' : '#444444', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10 }}
                              activeOpacity={0.7}
                              onPress={() => { setSearchQuery(item.query); handleSearchSubmit(item.query, item.isRiver); }}
                            >
-                             <Text style={{ color: mutedTextColor, fontSize: 15 }}>{item.name}</Text>
+                             <Text style={{ color: textColor, fontSize: 15 }}>{item.query.toLowerCase()}</Text>
                            </TouchableOpacity>
                         ))}
                       </View>
