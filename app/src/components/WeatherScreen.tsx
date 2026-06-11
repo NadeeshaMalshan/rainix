@@ -440,37 +440,39 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
     },
   });
 
-  useEffect(() => {
-    const fetchLocationData = async () => {
-      let targetCity = city ? String(city).trim() : null;
-      let targetLat = lat;
-      let targetLon = lon;
+  const fetchLocationData = async (isPullRefresh = false) => {
+    let targetCity = city ? String(city).trim() : null;
+    let targetLat = lat;
+    let targetLon = lon;
 
-      if (!targetCity && !targetLat && !targetLon && isGps) {
-        try {
-          let { status } = await Location.requestForegroundPermissionsAsync();
-          if (status !== 'granted') {
-            setErrorMsg('Permission to access location was denied');
-            setIsLoading(false);
-            return;
-          }
-          let location = await Location.getCurrentPositionAsync({});
-          targetLat = location.coords.latitude.toString();
-          targetLon = location.coords.longitude.toString();
-          targetCity = "My Location";
-        } catch (error) {
-          console.error("Location error:", error);
-          setErrorMsg('Failed to get location');
+    if (!targetCity && !targetLat && !targetLon && isGps) {
+      try {
+        let { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setErrorMsg('Permission to access location was denied');
           setIsLoading(false);
+          setIsRefreshing(false);
           return;
         }
-      } else if (!targetCity && !targetLat && !targetLon) {
-        targetCity = 'Ratnapura';
+        let location = await Location.getCurrentPositionAsync({});
+        targetLat = location.coords.latitude.toString();
+        targetLon = location.coords.longitude.toString();
+        targetCity = "My Location";
+      } catch (error) {
+        console.error("Location error:", error);
+        setErrorMsg('Failed to get location');
+        setIsLoading(false);
+        setIsRefreshing(false);
+        return;
       }
+    } else if (!targetCity && !targetLat && !targetLon) {
+      targetCity = 'Ratnapura';
+    }
 
-      fetchData(targetCity, targetLat, targetLon);
-    };
+    fetchData(targetCity, targetLat, targetLon, isPullRefresh);
+  };
 
+  useEffect(() => {
     fetchLocationData();
   }, [city, lat, lon]);
 
@@ -543,9 +545,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
 
   const onRefresh = () => {
     setIsRefreshing(true);
-    let targetCity = city ? String(city).trim() : null;
-    if (!targetCity && !lat && !lon && !isGps) targetCity = 'Ratnapura';
-    fetchData(targetCity, lat, lon, true);
+    fetchLocationData(true);
   };
 
   const saveToRecentSearches = async (data: any) => {
