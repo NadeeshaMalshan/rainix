@@ -312,7 +312,6 @@ export default function LandingScreen({  pages,
                 color: accentColor,
                 textAlign: 'center',
                 marginBottom: 32,
-                marginTop: 12,
                 letterSpacing: -0.5,
               }}
             >
