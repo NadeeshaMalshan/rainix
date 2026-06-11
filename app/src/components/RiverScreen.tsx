@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Dimensions, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Dimensions, ActivityIndicator, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -25,7 +25,8 @@ interface RiverScreenProps {
 
 export default function RiverScreen({ query, lat, lon, isStandalone = false }: RiverScreenProps) {
   const router = require('expo-router').useRouter();
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [cityData, setCityData] = useState<any>(null);
   const [selectedRiverIdx, setSelectedRiverIdx] = useState(0);
   const [showStationsDropdown, setShowStationsDropdown] = useState(false);
@@ -94,19 +95,20 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     fetchLocationData();
   }, [query, lat, lon]);
 
-  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any) => {
+  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any, isPullRefresh = false) => {
     let resolvedCity = cityQuery || 'My Location';
     const cacheKey = `rainix_river_cache_${resolvedCity}`;
 
-    try {
-      const cached = await AsyncStorage.getItem(cacheKey);
-      if (cached) {
-        setCityData(JSON.parse(cached));
-        setIsLoading(false);
-      } else {
-        setIsLoading(true);
-      }
-    } catch (e) { setIsLoading(true); }
+    if (!isPullRefresh) {
+      try {
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) {
+          setCityData(JSON.parse(cached));
+        } else {
+          setIsLoading(true);
+        }
+      } catch (e) { setIsLoading(true); }
+    }
 
     try {
       let nodeApiUrl = process.env.EXPO_PUBLIC_NODE_API_URL || "http://10.0.2.2:5000";
@@ -135,14 +137,24 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
       if (result.success && result.data) {
         setCityData(result.data);
         setIsLoading(false);
+        setIsRefreshing(false);
         AsyncStorage.setItem(cacheKey, JSON.stringify(result.data)).catch(() => {});
       } else if (!cityData) {
         setIsLoading(false);
+        setIsRefreshing(false);
       }
     } catch (err) {
       console.error(err);
       if (!cityData) setIsLoading(false);
+      setIsRefreshing(false);
     }
+  };
+
+  const onRefresh = () => {
+    setIsRefreshing(true);
+    let targetCity = query ? String(query).trim().replace(/-/g, ' ') : null;
+    if (!targetCity && !lat && !lon) targetCity = 'Ratnapura';
+    fetchData(targetCity, lat, lon, true);
   };
 
   const weather = cityData?.weather?.weather;
@@ -287,7 +299,6 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     return (
       <View className="flex-1 bg-black justify-center items-center">
         <ActivityIndicator size="large" color="#ffffff" />
-        <Text className="text-white/70 mt-4">Loading river data...</Text>
       </View>
     );
   }
@@ -296,7 +307,21 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
       <LinearGradient colors={getBackgroundGradient(riverState) as [string, string]} style={{ flex: 1 }}>
 
-        <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} style={{ zIndex: 10 }}>
+        <Animated.ScrollView 
+          onScroll={scrollHandler} 
+          scrollEventThrottle={16} 
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} 
+          style={{ zIndex: 10 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing || isLoading}
+              onRefresh={onRefresh}
+              tintColor="#f43f5e"
+              colors={["#f43f5e"]}
+              progressViewOffset={140}
+            />
+          }
+        >
           <View style={{ height: 110 }} />
 
           <View className="px-6 flex-1 items-center pb-8">

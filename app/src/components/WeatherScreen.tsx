@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Dimensions, ScrollView, Platform, Keyboard, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Dimensions, ScrollView, Platform, Keyboard, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -368,7 +368,8 @@ interface WeatherScreenProps {
 export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, isStandalone = false }: WeatherScreenProps) {
   const router = useRouter();
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [cityData, setCityData] = useState<any>(null);
   
@@ -473,23 +474,24 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
     fetchLocationData();
   }, [city, lat, lon]);
 
-  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any) => {
+  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any, isPullRefresh = false) => {
     let resolvedCity = cityQuery || 'My Location';
     const cacheKey = `rainix_cache_${isGps ? 'gps' : resolvedCity}`;
 
     // Try to load cached data first for immediate display
-    try {
-      const cached = await AsyncStorage.getItem(cacheKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        setCityData(parsed);
-        calculateOrbit(parsed.weather?.weather);
-        setIsLoading(false);
-      } else {
+    if (!isPullRefresh) {
+      try {
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          setCityData(parsed);
+          calculateOrbit(parsed.weather?.weather);
+        } else {
+          setIsLoading(true);
+        }
+      } catch (e) {
         setIsLoading(true);
       }
-    } catch (e) {
-      setIsLoading(true);
     }
 
     setErrorMsg('');
@@ -524,6 +526,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
         saveToRecentSearches(result.data);
         calculateOrbit(result.data.weather?.weather);
         setIsLoading(false);
+        setIsRefreshing(false);
         // Save to cache
         AsyncStorage.setItem(cacheKey, JSON.stringify(result.data)).catch(() => {});
       } else {
@@ -534,7 +537,15 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
       setErrorMsg('Failed to connect to weather grid.');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
+  };
+
+  const onRefresh = () => {
+    setIsRefreshing(true);
+    let targetCity = city ? String(city).trim() : null;
+    if (!targetCity && !lat && !lon && !isGps) targetCity = 'Ratnapura';
+    fetchData(targetCity, lat, lon, true);
   };
 
   const saveToRecentSearches = async (data: any) => {
@@ -731,13 +742,17 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
         scrollEventThrottle={16}
         style={{ zIndex: 10 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 140 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing || isLoading}
+            onRefresh={onRefresh}
+            tintColor="#f43f5e"
+            colors={["#f43f5e"]}
+            progressViewOffset={140}
+          />
+        }
       >
-        {isLoading ? (
-          <View className="flex-1 justify-center items-center mt-20">
-            <ActivityIndicator size="large" color="#ffffff" />
-            <Text className="text-white mt-4">Loading weather data...</Text>
-          </View>
-        ) : errorMsg ? (
+        {errorMsg ? (
           <View className="flex-1 justify-center items-center mt-20 bg-white/10 p-6 rounded-3xl border border-white/20">
              <MaterialIcons name="error-outline" size={48} color="#fca5a5" />
              <Text className="text-xl font-bold text-white mt-4">Connection Error</Text>
