@@ -311,14 +311,14 @@ export default function LandingScreen({  pages,
                 fontWeight: '600',
                 color: accentColor,
                 textAlign: 'center',
-                marginBottom: 48,
+                marginBottom: 80,
                 letterSpacing: -0.5,
               }}
             >
               {selectedItems.length} selected
             </Text>
 
-            <View className="w-full flex-row justify-between items-center px-4 mb-10 z-10">
+            <View className="w-full flex-row justify-between items-center px-4 mb-12 z-10">
               <TouchableOpacity 
                 className="items-center"
                 onPress={() => {
