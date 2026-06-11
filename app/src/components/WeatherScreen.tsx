@@ -498,14 +498,16 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }
   };
 
   const saveToRecentSearches = async (data: any) => {
+    if (!data || !data.weather || !data.weather.coordinates) return;
     try {
-      const locationName = `${data.weather.city}, ${data.weather.country}`;
+      const locationName = `${data.weather.city || data.city || 'Unknown'}, ${data.weather.country || ''}`;
       const coordsText = `${data.weather.coordinates.latitude.toFixed(4)}° N, ${data.weather.coordinates.longitude.toFixed(4)}° E`;
-      const newSearchItem = { name: locationName, query: data.city, coords: coordsText };
+      const newSearchItem = { name: locationName, query: data.city || data.weather.city || '', coords: coordsText };
       
       const saved = await AsyncStorage.getItem('rainix_recent_searches');
       let recent = saved ? JSON.parse(saved) : [];
-      const filtered = recent.filter((item: any) => item.query.toLowerCase() !== data.city.toLowerCase());
+      const queryToMatch = (data.city || data.weather.city || '').toLowerCase();
+      const filtered = recent.filter((item: any) => (item.query || '').toLowerCase() !== queryToMatch);
       const updated = [newSearchItem, ...filtered].slice(0, 5);
       await AsyncStorage.setItem('rainix_recent_searches', JSON.stringify(updated));
     } catch (e) {
@@ -687,7 +689,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         style={{ zIndex: 10 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 110 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 140 }}
       >
         {isLoading ? (
           <View className="flex-1 justify-center items-center mt-20">
