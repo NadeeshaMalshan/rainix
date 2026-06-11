@@ -309,7 +309,7 @@ export default function LandingScreen({  pages,
               style={{
                 fontSize: 42,
                 fontWeight: '600',
-                color: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_300') : '#B0D0FF',
+                color: accentColor,
                 textAlign: 'center',
                 marginBottom: 32,
                 marginTop: 12,
@@ -333,15 +333,15 @@ export default function LandingScreen({  pages,
                 }}
               >
                 <View 
-                  className={`w-6 h-6 rounded-full border-2 items-center justify-center mb-1 ${selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? 'border-transparent bg-[#B0D0FF]' : 'border-[#a0a0a0] bg-transparent'}`} 
-                  style={selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? { backgroundColor: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_300') : '#B0D0FF' } : {}}
+                  className={`w-6 h-6 rounded-full border-2 items-center justify-center mb-1 ${selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
+                  style={selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 ? { backgroundColor: accentColor } : {}}
                 >
-                  {selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 && <Feather name="check" size={16} color="black" />}
+                  {selectedItems.length === safePages.filter((p:any) => p.type !== 'landing').length && selectedItems.length > 0 && <Feather name="check" size={16} color={bgColor} />}
                 </View>
                 <Text className="text-white text-xs">All</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => { setIsEditMode(false); setSelectedItems([]); }}>
-                <Text className="text-[#B0D0FF] text-lg font-medium" style={{ color: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_300') : '#B0D0FF' }}>Cancel</Text>
+                <Text className="text-lg font-medium" style={{ color: accentColor }}>Cancel</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -450,10 +450,10 @@ export default function LandingScreen({  pages,
                       >
                         {isEditMode && (
                           <View 
-                            className={`w-6 h-6 rounded-full border-2 items-center justify-center mr-4 ${isSelected ? 'border-transparent bg-[#B0D0FF]' : 'border-[#a0a0a0] bg-transparent'}`} 
-                            style={isSelected ? { backgroundColor: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_300') : '#B0D0FF' } : {}}
+                            className={`w-6 h-6 rounded-full border-2 items-center justify-center mr-4 ${isSelected ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
+                            style={isSelected ? { backgroundColor: accentColor } : {}}
                           >
-                            {isSelected && <Feather name="check" size={16} color="black" />}
+                            {isSelected && <Feather name="check" size={16} color={bgColor} />}
                           </View>
                         )}
                         <View style={{ flex: 1, marginRight: 10, opacity: isEditMode && !isSelected ? 0.6 : 1 }}>
@@ -564,10 +564,10 @@ export default function LandingScreen({  pages,
                   >
                     {isEditMode && (
                       <View 
-                        className={`w-6 h-6 rounded-full border-2 items-center justify-center mr-4 ${isSelected ? 'border-transparent bg-[#B0D0FF]' : 'border-[#a0a0a0] bg-transparent'}`} 
-                        style={isSelected ? { backgroundColor: Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_300') : '#B0D0FF' } : {}}
+                        className={`w-6 h-6 rounded-full border-2 items-center justify-center mr-4 ${isSelected ? 'border-transparent' : 'border-[#a0a0a0] bg-transparent'}`} 
+                        style={isSelected ? { backgroundColor: accentColor } : {}}
                       >
-                        {isSelected && <Feather name="check" size={16} color="black" />}
+                        {isSelected && <Feather name="check" size={16} color={bgColor} />}
                       </View>
                     )}
                     <View style={{ flex: 1, marginRight: 10, opacity: isEditMode && !isSelected ? 0.6 : 1 }}>
