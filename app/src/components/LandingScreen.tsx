@@ -360,10 +360,42 @@ export default function LandingScreen({  pages,
       {/* Menu Overlay */}
       {isMenuOpen && (
         <TouchableOpacity 
-          style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 1000 }} 
+          style={{ position: 'absolute', width: '100%', height: '100%', zIndex: 90 }} 
           activeOpacity={1} 
           onPress={() => setIsMenuOpen(false)}
         />
+      )}
+
+      {/* Popup Menu */}
+      {isMenuOpen && (
+        <View 
+          style={{ 
+            position: 'absolute', 
+            top: 90, 
+            right: 16, 
+            backgroundColor: '#2A2A2A', 
+            borderRadius: 24, 
+            paddingVertical: 8,
+            paddingHorizontal: 16,
+            minWidth: 160,
+            zIndex: 1001,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 10
+          }}
+        >
+          <TouchableOpacity onPress={() => { setIsMenuOpen(false); setIsEditMode(true); }} style={{ paddingVertical: 12 }}>
+            <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Select</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/notifications'); }} style={{ paddingVertical: 12 }}>
+            <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Notifications</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/settings'); }} style={{ paddingVertical: 12 }}>
+            <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Settings</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {/* Small subtle background clouds */}
@@ -402,38 +434,6 @@ export default function LandingScreen({  pages,
                 <TouchableOpacity onPress={() => setIsMenuOpen(true)} className="p-2 ml-2" activeOpacity={0.7}>
                   <Feather name="more-vertical" size={20} color={accentColor} />
                 </TouchableOpacity>
-                
-                {/* Popup Menu */}
-                {isMenuOpen && (
-                  <View 
-                    style={{ 
-                      position: 'absolute', 
-                      top: 40, 
-                      right: 0, 
-                      backgroundColor: '#2A2A2A', 
-                      borderRadius: 24, 
-                      paddingVertical: 8,
-                      paddingHorizontal: 16,
-                      minWidth: 160,
-                      zIndex: 1001,
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.3,
-                      shadowRadius: 8,
-                      elevation: 10
-                    }}
-                  >
-                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); setIsEditMode(true); }} style={{ paddingVertical: 12 }}>
-                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Select</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/notifications'); }} style={{ paddingVertical: 12 }}>
-                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Notifications</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/settings'); }} style={{ paddingVertical: 12 }}>
-                      <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Settings</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
               </>
             )}
           </View>
