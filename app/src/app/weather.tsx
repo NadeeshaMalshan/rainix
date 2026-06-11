@@ -10,6 +10,7 @@ export default function WeatherRoute() {
       city={city ? String(city) : undefined} 
       lat={lat ? String(lat) : undefined} 
       lon={lon ? String(lon) : undefined} 
+      isStandalone={true}
     />
   );
 }

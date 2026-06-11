@@ -20,9 +20,11 @@ interface RiverScreenProps {
   query?: string;
   lat?: string;
   lon?: string;
+  isStandalone?: boolean;
 }
 
-export default function RiverScreen({ query, lat, lon }: RiverScreenProps) {
+export default function RiverScreen({ query, lat, lon, isStandalone = false }: RiverScreenProps) {
+  const router = require('expo-router').useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [cityData, setCityData] = useState<any>(null);
   const [selectedRiverIdx, setSelectedRiverIdx] = useState(0);
@@ -37,11 +39,49 @@ export default function RiverScreen({ query, lat, lon }: RiverScreenProps) {
     },
   });
 
+  const [favorites, setFavorites] = useState<any[]>([]);
+
   useEffect(() => {
     Location.getForegroundPermissionsAsync().then(({ status }) => {
       setHasGps(status === 'granted');
     });
+
+    AsyncStorage.getItem('rainix_favorites').then(savedFavs => {
+      if (savedFavs) setFavorites(JSON.parse(savedFavs));
+    });
   }, []);
+
+  const currentRiverName = query ? String(query).trim().replace(/-/g, ' ') : null;
+  const isFavorite = favorites.some((f: any) => f.name.toLowerCase() === currentRiverName?.toLowerCase());
+
+  const toggleFavorite = async () => {
+    if (!currentRiverName) return;
+    try {
+      let newFavs = [...favorites];
+      const existingIdx = newFavs.findIndex((f: any) => f.name.toLowerCase() === currentRiverName.toLowerCase());
+      
+      if (existingIdx >= 0) {
+        newFavs.splice(existingIdx, 1);
+      } else {
+        newFavs.push({
+          name: currentRiverName,
+          query: currentRiverName,
+          isRiver: true,
+          lat: cityData?.river?.lat || lat,
+          lon: cityData?.river?.lon || lon,
+          temp: stationWeather?.temperature_2m || 0,
+          condition: 'river',
+        });
+      }
+      setFavorites(newFavs);
+      await AsyncStorage.setItem('rainix_favorites', JSON.stringify(newFavs));
+      import('react-native').then(({ DeviceEventEmitter }) => {
+        DeviceEventEmitter.emit('favorites_updated');
+      });
+    } catch (e) {
+      console.error('Failed to update favorites', e);
+    }
+  };
 
   useEffect(() => {
     const fetchLocationData = async () => {
@@ -255,6 +295,17 @@ export default function RiverScreen({ query, lat, lon }: RiverScreenProps) {
   return (
     <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
       <LinearGradient colors={getBackgroundGradient(riverState) as [string, string]} style={{ flex: 1 }}>
+
+        {isStandalone && (
+          <View style={{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="box-none">
+            <TouchableOpacity onPress={() => router.back()} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
+              <Feather name="chevron-left" size={28} color="white" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={toggleFavorite} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
+              <MaterialIcons name={isFavorite ? "star" : "star-border"} size={28} color={isFavorite ? "#FFD700" : "white"} />
+            </TouchableOpacity>
+          </View>
+        )}
 
         <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} style={{ zIndex: 10 }}>
           <View style={{ height: 110 }} />

@@ -362,9 +362,10 @@ interface WeatherScreenProps {
   lon?: string;
   isGps?: boolean;
   isActive?: boolean;
+  isStandalone?: boolean;
 }
 
-export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }: WeatherScreenProps) {
+export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, isStandalone = false }: WeatherScreenProps) {
   const router = useRouter();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -398,6 +399,38 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }
     };
     loadFooterData();
   }, [city, isGps]);
+
+  const currentCityName = city || cityData?.weather?.city;
+  const isFavorite = favorites.some((f: any) => f.name === currentCityName);
+
+  const toggleFavorite = async () => {
+    if (!currentCityName) return;
+    try {
+      let newFavs = [...favorites];
+      const existingIdx = newFavs.findIndex((f: any) => f.name === currentCityName);
+      
+      if (existingIdx >= 0) {
+        newFavs.splice(existingIdx, 1);
+      } else {
+        newFavs.push({
+          name: currentCityName,
+          query: currentCityName,
+          isRiver: false,
+          lat: cityData?.weather?.latitude || lat,
+          lon: cityData?.weather?.longitude || lon,
+          temp: Math.round(cityData?.weather?.weather?.temperature || 30),
+          condition: cityData?.weather?.weather?.weatherCode ? 'cloudy' : 'sunny', // Simplified
+        });
+      }
+      setFavorites(newFavs);
+      await AsyncStorage.setItem('rainix_favorites', JSON.stringify(newFavs));
+      import('react-native').then(({ DeviceEventEmitter }) => {
+        DeviceEventEmitter.emit('favorites_updated');
+      });
+    } catch (e) {
+      console.error('Failed to update favorites', e);
+    }
+  };
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -645,6 +678,19 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true }
   return (
     <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
         <LinearGradient colors={getBackgroundGradient(weatherState) as [string, string, ...string[]]} style={{ flex: 1 }}>
+      
+      {/* Standalone Navigation Bar */}
+      {isStandalone && (
+        <View style={{ position: 'absolute', top: 50, left: 16, right: 16, zIndex: 100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }} pointerEvents="box-none">
+          <TouchableOpacity onPress={() => router.back()} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
+            <Feather name="chevron-left" size={28} color="white" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={toggleFavorite} style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 20 }}>
+            <MaterialIcons name={isFavorite ? "star" : "star-border"} size={28} color={isFavorite ? "#FFD700" : "white"} />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Background Weather Effects wrapped in absolute zIndex container */}
       <View style={[StyleSheet.absoluteFill, { zIndex: 1 }]} pointerEvents="none">
         {isActive && ['clear_night', 'partly_cloudy_night'].includes(weatherState) && <StarEffect scrollY={scrollY} />}
