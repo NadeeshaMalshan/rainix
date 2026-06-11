@@ -490,7 +490,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
           <DynamicIsland 
             scrollY={scrollY}
             weather={null}
-            city={activeRiver.name}
+            city={formattedRiverName}
             country="Sri Lanka"
             condition="River Level"
             temp={stationWeather?.temperature_2m}
