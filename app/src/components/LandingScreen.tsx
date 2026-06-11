@@ -445,7 +445,7 @@ export default function LandingScreen({  pages,
                           }
                         }}
                         activeOpacity={0.8}
-                        className={`w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10' : ''}`}
+                        className="w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center"
                         style={{ minHeight: 104, backgroundColor: cardColor }}
                       >
                         {isEditMode && (
@@ -560,7 +560,7 @@ export default function LandingScreen({  pages,
                     }}
                     activeOpacity={0.8}
                     style={{ opacity: isActive ? 0.7 : 1, minHeight: 104, backgroundColor: cardColor }}
-                    className={`w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center ${isSelected && isEditMode ? 'border border-white/10' : ''}`}
+                    className="w-full rounded-[24px] p-5 mb-4 flex-row justify-between items-center"
                   >
                     {isEditMode && (
                       <View 
