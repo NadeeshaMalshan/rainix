@@ -324,18 +324,11 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
               </View>
             ) : (
               <View style={styles.topBarInner}>
-                <TouchableOpacity onPress={() => router.push('/')} style={styles.iconBtn}>
-                  <MaterialIcons name="arrow-back" size={28} color="white" />
-                </TouchableOpacity>
+                <View style={{ width: 36 }} /> {/* Spacer to balance search icon for centering */}
                 <Text style={styles.cityNameLarge}>{city}</Text>
-                <View style={{ flexDirection: 'row' }}>
-                  <TouchableOpacity onPress={toggleFavorite} style={styles.iconBtn}>
-                    <MaterialIcons name={isFavorite ? "favorite" : "favorite-border"} size={26} color={isFavorite ? "#f43f5e" : "white"} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setIsTopSearchVisible(true)} style={styles.iconBtn}>
-                    <MaterialIcons name="search" size={28} color="white" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity onPress={() => setIsTopSearchVisible(true)} style={styles.iconBtn}>
+                  <MaterialIcons name="search" size={28} color="white" />
+                </TouchableOpacity>
               </View>
             )}
           </Animated.View>
