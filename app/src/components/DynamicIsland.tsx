@@ -327,8 +327,8 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                 <View style={{ width: 36 }} /> {/* Spacer to balance search icon for centering */}
                 <Text style={styles.cityNameLarge}>{city}</Text>
                 <TouchableOpacity onPress={() => {
+                  DeviceEventEmitter.emit('open_search_overlay');
                   router.push('/');
-                  setTimeout(() => DeviceEventEmitter.emit('open_search'), 150);
                 }} style={styles.iconBtn}>
                   <MaterialIcons name="search" size={28} color="white" />
                 </TouchableOpacity>

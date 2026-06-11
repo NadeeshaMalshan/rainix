@@ -132,6 +132,14 @@ export default function LandingScreen({  pages,
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
 
+  useEffect(() => {
+    const listener = DeviceEventEmitter.addListener('open_search_overlay', () => {
+      scrollToPage?.(0);
+      setIsSearchMode(true);
+    });
+    return () => listener.remove();
+  }, [scrollToPage]);
+
   const safePages = pages || [{ type: 'landing', id: 'landing' }];  useEffect(() => {
     const loadWeathers = async () => {
       if (!pages) return;
@@ -239,13 +247,6 @@ export default function LandingScreen({  pages,
     }, 300);
     return () => clearTimeout(timeoutId);
   }, [searchQuery]);
-
-  useEffect(() => {
-    const sub = DeviceEventEmitter.addListener('open_search', () => {
-      setIsSearchMode(true);
-    });
-    return () => sub.remove();
-  }, []);
 
   const handleSearchSubmit = async (query: string, isRiver = false) => {
     if (!query || query.trim() === '') return;
