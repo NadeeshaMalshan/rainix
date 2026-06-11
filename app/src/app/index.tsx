@@ -128,24 +128,24 @@ export default function App() {
       </ScrollView>
 
       {/* Pagination Indicator */}
-      <View className="absolute bottom-6 left-0 right-0 flex-row justify-center items-center gap-3 z-50">
+      <View style={{ position: 'absolute', bottom: 24, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, zIndex: 999, elevation: 100 }} pointerEvents="box-none">
         {pages.map((p, idx) => {
           const isActive = currentPage === idx;
           
           if (p.type === 'landing') {
             return (
-              <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)}>
-                <View className={`w-2 h-2 rounded-full ${isActive ? 'bg-white' : 'bg-white/40'}`} />
+              <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? 'white' : 'rgba(255,255,255,0.4)' }} />
               </TouchableOpacity>
             );
           }
           
           if (p.type === 'gps') {
             return (
-              <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)}>
+              <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <MaterialIcons 
                   name="location-on" 
-                  size={12} 
+                  size={14} 
                   color={isActive ? "white" : "rgba(255,255,255,0.4)"} 
                 />
               </TouchableOpacity>
@@ -153,8 +153,8 @@ export default function App() {
           }
           
           return (
-            <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)}>
-              <View className={`w-2 h-2 rounded-full ${isActive ? 'bg-white' : 'bg-white/40'}`} />
+            <TouchableOpacity key={idx} onPress={() => scrollToPage(idx)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? 'white' : 'rgba(255,255,255,0.4)' }} />
             </TouchableOpacity>
           );
         })}
