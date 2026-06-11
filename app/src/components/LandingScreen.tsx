@@ -714,15 +714,24 @@ export default function LandingScreen({  pages,
           
           {/* Small Fixed Header */}
           <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
-             <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2 mr-1" activeOpacity={0.7} style={{ marginLeft: -8 }}>
-               <Feather name="chevron-left" size={32} color={textColor} />
-             </TouchableOpacity>
-             <View style={{ backgroundColor: cardColor }} className="flex-1 flex-row items-center rounded-full px-4 py-2 ml-2">
-                <Feather name="search" size={20} color={mutedTextColor} />
-                <Text style={{ color: textColor, marginLeft: 12, fontSize: 16, fontWeight: '500' }} numberOfLines={1}>
-                  {searchQuery.length > 0 ? searchQuery : 'Search...'}
-                </Text>
-             </View>
+            <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2" activeOpacity={0.7} style={{ marginLeft: -8, marginRight: 8 }}>
+              <Feather name="chevron-left" size={28} color={accentColor} />
+            </TouchableOpacity>
+            <TextInput 
+              style={{ color: textColor, flex: 1, fontSize: 20, fontWeight: '500' }}
+              placeholder="Search tips"
+              placeholderTextColor={mutedTextColor}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onFocus={() => setIsFocused(true)}
+              onSubmitEditing={() => handleSearchSubmit(searchQuery)}
+              cursorColor={accentColor}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')} className="p-2 ml-2">
+                <MaterialIcons name="cancel" size={24} color={mutedTextColor} />
+              </TouchableOpacity>
+            )}
           </Animated.View>
 
           <Animated.ScrollView 
