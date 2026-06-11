@@ -191,27 +191,7 @@ export default function LandingScreen() {
     };
     loadWeathers();
   }, [hasGps, favorites]);
-    const loadWeathers = async () => {
-      if (!pages) return;
-      const weathers: Record<string, any> = {};
-      for (const p of pages) {
-        if (p.type === 'landing') continue;
-        
-        let cacheKey = '';
-        if (p.type === 'gps') cacheKey = 'rainix_cache_gps';
-        else if (p.type === 'fav') cacheKey = p.isRiver ? `rainix_river_cache_${p.name}` : `rainix_cache_${p.name}`;
-        
-        try {
-          const cached = await AsyncStorage.getItem(cacheKey);
-          if (cached) {
-            weathers[p.id] = JSON.parse(cached);
-          }
-        } catch (e) {}
-      }
-      setPageWeathers(weathers);
-    };
-    loadWeathers();
-  }, [pages]);
+
 
   useEffect(() => {
     const checkTime = () => {
