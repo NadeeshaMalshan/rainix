@@ -300,7 +300,7 @@ export default function LandingScreen({  pages,
       </View>
 
       {/* Main Content (OneUI Dashboard style - Pure Black) */}
-      <View style={{ flex: 1, alignItems: 'center', paddingTop: 80, paddingHorizontal: 16 }}>
+      <View style={{ flex: 1, alignItems: 'center', paddingTop: 110, paddingHorizontal: 16 }}>
         
         {/* Title & AI Button / Edit Mode Header */}
         {isEditMode ? (
