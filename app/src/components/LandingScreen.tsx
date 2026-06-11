@@ -741,13 +741,9 @@ export default function LandingScreen({  pages,
                     onSubmitEditing={() => handleSearchSubmit(searchQuery)}
                     cursorColor={accentColor}
                   />
-                  {searchQuery.length > 0 ? (
+                  {searchQuery.length > 0 && (
                     <TouchableOpacity onPress={() => setSearchQuery('')} className="p-2 ml-2">
                       <MaterialIcons name="cancel" size={24} color={mutedTextColor} />
-                    </TouchableOpacity>
-                  ) : (
-                    <TouchableOpacity onPress={() => {}} className="p-2 ml-2" activeOpacity={0.7}>
-                      <Feather name="mic" size={24} color={accentColor} />
                     </TouchableOpacity>
                   )}
                 </View>
