@@ -22,7 +22,7 @@ export default function App() {
     currentPageRef.current = currentPage;
   }, [currentPage]);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [searchReturnPage, setSearchReturnPage] = useState<number | null>(null);
+  const searchReturnPageRef = useRef<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   
   useEffect(() => {
@@ -53,16 +53,16 @@ export default function App() {
     });
 
     const openSearchListener = DeviceEventEmitter.addListener('open_search_overlay', () => {
-      setSearchReturnPage(currentPageRef.current);
+      searchReturnPageRef.current = currentPageRef.current;
       if (scrollRef.current) {
         scrollRef.current.scrollTo({ x: 0, animated: true });
       }
     });
 
     const closeSearchListener = DeviceEventEmitter.addListener('close_search_overlay', () => {
-      if (searchReturnPage !== null && scrollRef.current) {
-        scrollRef.current.scrollTo({ x: searchReturnPage * SCREEN_WIDTH, animated: true });
-        setSearchReturnPage(null);
+      if (searchReturnPageRef.current !== null && scrollRef.current) {
+        scrollRef.current.scrollTo({ x: searchReturnPageRef.current * SCREEN_WIDTH, animated: true });
+        searchReturnPageRef.current = null;
       }
     });
 
