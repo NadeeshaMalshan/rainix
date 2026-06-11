@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
 import * as Haptics from 'expo-haptics';
-import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler, interpolate, Extrapolation } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, withSequence, withDelay, runOnJS, withSpring, useAnimatedScrollHandler, interpolate, Extrapolation, SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 
 const { width, height } = Dimensions.get('window');
@@ -756,7 +756,7 @@ export default function LandingScreen({  pages,
 
       {/* Search Overlay (OneUI 8.5 Design) */}
       {isSearchMode && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
+        <Animated.View entering={SlideInRight} exiting={SlideOutRight} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: bgColor, zIndex: 100 }}>
           
           {/* Small Fixed Header */}
           <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: bgColor, zIndex: 110, flexDirection: 'row', alignItems: 'center' }, smallSearchHeaderStyle]}>
@@ -876,7 +876,7 @@ export default function LandingScreen({  pages,
                </View>
             )}
           </Animated.ScrollView>
-        </View>
+        </Animated.View>
       )}
       
       {/* Removed LinearGradient closing tag as we are using pure View now */}
