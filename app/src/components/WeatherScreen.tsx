@@ -368,7 +368,7 @@ interface WeatherScreenProps {
 export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, isStandalone = false }: WeatherScreenProps) {
   const router = useRouter();
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [cityData, setCityData] = useState<any>(null);

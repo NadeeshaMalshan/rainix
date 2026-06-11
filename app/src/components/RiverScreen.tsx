@@ -25,7 +25,7 @@ interface RiverScreenProps {
 
 export default function RiverScreen({ query, lat, lon, isStandalone = false }: RiverScreenProps) {
   const router = require('expo-router').useRouter();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [cityData, setCityData] = useState<any>(null);
   const [selectedRiverIdx, setSelectedRiverIdx] = useState(0);
