@@ -349,6 +349,11 @@ export default function LandingScreen({  pages,
     };
   });
 
+  const largeSearchTitleStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(searchScrollY.value, [0, 80], [1, 0], Extrapolation.CLAMP);
+    return { opacity };
+  });
+
   return (
     <View style={{ flex: 1, backgroundColor: bgColor }}>
       
@@ -742,7 +747,7 @@ export default function LandingScreen({  pages,
           >
              {/* Large Header Title & Search Input */}
              <View style={{ marginBottom: 24 }}>
-                <Text style={{ fontSize: 32, fontWeight: '600', color: accentColor, textAlign: 'center', marginBottom: 48, letterSpacing: -0.5 }}>Search</Text>
+                <Animated.Text style={[{ fontSize: 32, fontWeight: '600', color: accentColor, textAlign: 'center', marginBottom: 48, letterSpacing: -0.5 }, largeSearchTitleStyle]}>Search</Animated.Text>
                 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <TouchableOpacity onPress={() => { setIsSearchMode(false); Keyboard.dismiss(); DeviceEventEmitter.emit('close_search_overlay'); }} className="p-2" activeOpacity={0.7} style={{ marginLeft: -8, marginRight: 8 }}>
