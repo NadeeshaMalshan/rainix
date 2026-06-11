@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableWithoutFeedback, TextInput, TouchableOpacity, Dimensions, StyleSheet, Keyboard, DeviceEventEmitter } from 'react-native';
+import { View, Text, TouchableWithoutFeedback, TextInput, TouchableOpacity, Dimensions, StyleSheet, Keyboard, DeviceEventEmitter, ScrollView } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   withSpring,
