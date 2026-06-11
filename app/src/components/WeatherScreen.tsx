@@ -746,9 +746,8 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
           <RefreshControl
             refreshing={isRefreshing || isLoading}
             onRefresh={onRefresh}
-            tintColor="#f43f5e"
-            colors={["#f43f5e"]}
-            progressViewOffset={140}
+            tintColor="#ffffff"
+            colors={["#60A5FA"]}
           />
         }
       >
