@@ -461,20 +461,22 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
         </Animated.ScrollView>
       </LinearGradient>
       
-      {/* Dynamic Island Top Nav */}
-      <DynamicIsland 
-        scrollY={scrollY} 
-        weather={weather} 
-        city={formattedRiverName} 
-        country={formattedCountry} 
-        temp={weather?.temperature} 
-        condition={weather?.weatherCode} 
-        isGps={query === undefined && lat === undefined} 
-        isRiver={true}
-        stationName={formattedCity}
-        riverLevel={currentRiverLevel}
-        riverStatus={activeRiver?.status}
-      />
+      {/* Dynamic Island */}
+      {activeRiver && (
+          <DynamicIsland 
+            scrollY={scrollY}
+            weather={null}
+            city={activeRiver.name}
+            country="Sri Lanka"
+            condition="River Level"
+            temp={stationWeather?.temperature_2m}
+            isRiver={true}
+            stationName={`${activeRiver.name} Station`}
+            riverLevel={currentRiverLevel !== '--' ? currentRiverLevel : '--'}
+            riverStatus={activeRiver?.status}
+            isStandalone={isStandalone}
+          />
+        )}
     </View>
   );
 }

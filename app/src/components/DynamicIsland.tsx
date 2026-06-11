@@ -37,15 +37,17 @@ interface DynamicIslandProps {
   weather: any;
   city: string;
   country: string;
+  temp?: number;
   condition: string;
   isGps?: boolean;
   isRiver?: boolean;
   stationName?: string;
   riverLevel?: string | number;
   riverStatus?: string;
+  isStandalone?: boolean;
 }
 
-export default function DynamicIsland({ scrollY, weather, city, country, temp, condition, isGps = false, isRiver = false, stationName, riverLevel, riverStatus }: DynamicIslandProps) {
+export default function DynamicIsland({ scrollY, weather, city, country, temp, condition, isGps = false, isRiver = false, stationName, riverLevel, riverStatus, isStandalone = false }: DynamicIslandProps) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTopSearchVisible, setIsTopSearchVisible] = useState(false);
@@ -324,14 +326,22 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
               </View>
             ) : (
               <View style={styles.topBarInner}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-                  <MaterialIcons name="arrow-back" size={28} color="white" />
-                </TouchableOpacity>
-                <Text style={styles.cityNameLarge}>{city}</Text>
-                <View style={{ flexDirection: 'row' }}>
-                  <TouchableOpacity onPress={toggleFavorite} style={styles.iconBtn}>
-                    <MaterialIcons name={isFavorite ? "favorite" : "favorite-border"} size={26} color={isFavorite ? "#f43f5e" : "white"} />
+                {isStandalone ? (
+                  <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+                    <MaterialIcons name="arrow-back" size={28} color="white" />
                   </TouchableOpacity>
+                ) : (
+                  <View style={{ width: 36 }} />
+                )}
+                
+                <Text style={styles.cityNameLarge}>{city}</Text>
+                
+                <View style={{ flexDirection: 'row' }}>
+                  {isStandalone && (
+                    <TouchableOpacity onPress={toggleFavorite} style={styles.iconBtn}>
+                      <MaterialIcons name={isFavorite ? "favorite" : "favorite-border"} size={26} color={isFavorite ? "#f43f5e" : "white"} />
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity onPress={() => {
                     DeviceEventEmitter.emit('open_search_overlay');
                     router.push('/');

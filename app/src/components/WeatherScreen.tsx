@@ -722,6 +722,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
           temp={currentTemp}
           condition={conditionLabel}
           isGps={!!isGps}
+          isStandalone={isStandalone}
         />
       )}
 
