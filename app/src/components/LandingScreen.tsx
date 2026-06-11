@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Dimensions, Platform, Keyboard, StyleSheet, ScrollView, PlatformColor } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Dimensions, Platform, Keyboard, StyleSheet, ScrollView, PlatformColor, DeviceEventEmitter } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -239,6 +239,13 @@ export default function LandingScreen({  pages,
     }, 300);
     return () => clearTimeout(timeoutId);
   }, [searchQuery]);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('open_search', () => {
+      setIsSearchMode(true);
+    });
+    return () => sub.remove();
+  }, []);
 
   const handleSearchSubmit = async (query: string, isRiver = false) => {
     if (!query || query.trim() === '') return;
