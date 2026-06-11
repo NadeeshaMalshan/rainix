@@ -150,9 +150,10 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
           }
           
           if (combined.length > 0) {
-            setSuggestions(combined.slice(0, 4));
+            setSuggestions(combined.slice(0, 10));
             setShowSuggestions(true);
-            expandedHeightSV.value = withSpring(160 + Math.min(combined.length, 4) * 44, springConfig);
+            const listHeight = Math.min(combined.length * 44, 176); // Max 4 items visible without scrolling
+            expandedHeightSV.value = withSpring(160 + listHeight, springConfig);
           } else {
             setSuggestions([]);
             setShowSuggestions(false);
@@ -298,8 +299,7 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
           }}
         />
       )}
-      <TouchableWithoutFeedback onPress={handleIslandTap}>
-        <Animated.View style={[styles.island, animatedStyle]}>
+      <Animated.View style={[styles.island, animatedStyle]}>
 
           {/* TOP BAR (state = 0) */}
           <Animated.View style={[styles.absoluteFill, styles.topBarRow, topBarContentStyle]}>
@@ -337,16 +337,16 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
           </Animated.View>
 
           {/* COLLAPSED PILL (state = 1) */}
-          <Animated.View pointerEvents="none" style={[styles.absoluteFill, styles.pillCenter, collapsedContentStyle]}>
-            <View style={styles.pillRow}>
+          <Animated.View pointerEvents={isExpanded ? 'none' : 'box-none'} style={[styles.absoluteFill, styles.pillCenter, collapsedContentStyle]}>
+            <TouchableOpacity activeOpacity={1} onPress={handleIslandTap} style={styles.pillRow}>
               {isGps && <MaterialIcons name="location-on" size={13} color="white" style={{ marginRight: 2 }} />}
               <Text style={styles.pillText}>{city}</Text>
-            </View>
+            </TouchableOpacity>
           </Animated.View>
 
           {/* EXPANDED (state = 2) */}
-          <Animated.View style={[styles.absoluteFill, styles.expandedPad, expandedContentStyle]}>
-            <View style={styles.expandedTop}>
+          <Animated.View pointerEvents={isExpanded ? 'box-none' : 'none'} style={[styles.absoluteFill, styles.expandedPad, expandedContentStyle]}>
+            <TouchableOpacity activeOpacity={1} onPress={handleIslandTap} style={styles.expandedTop}>
               {isRiver ? (
                 <View style={[styles.weatherIconBox, { justifyContent: 'center', alignItems: 'center' }]}>
                   <MaterialIcons name="waves" size={32} color="white" />
@@ -372,7 +372,7 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                 )}
               </View>
               <View style={{ width: 60 }} />
-            </View>
+            </TouchableOpacity>
 
             <View style={styles.inputsCol}>
               <View style={styles.searchBarBox}>
@@ -392,7 +392,11 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
 
               {/* Suggestions list */}
               {showSuggestions && suggestions.length > 0 && (
-                <View style={styles.suggestionsContainer}>
+                <ScrollView 
+                  style={[styles.suggestionsContainer, { maxHeight: 176 }]} 
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled={true}
+                >
                   {suggestions.map((item, idx) => (
                     <TouchableOpacity
                       key={idx}
@@ -414,13 +418,12 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                       </View>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               )}
             </View>
           </Animated.View>
 
         </Animated.View>
-      </TouchableWithoutFeedback>
     </View>
   );
 }
