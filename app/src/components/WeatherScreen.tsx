@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import * as Location from 'expo-location';
+import Constants from 'expo-constants';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -445,6 +446,10 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
     let targetLat = lat;
     let targetLon = lon;
 
+    if (isPullRefresh) {
+      setIsRefreshing(true);
+    }
+
     if (!targetCity && !targetLat && !targetLon && isGps) {
       try {
         let { status } = await Location.requestForegroundPermissionsAsync();
@@ -454,7 +459,12 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
           setIsRefreshing(false);
           return;
         }
-        let location = await Location.getCurrentPositionAsync({});
+        let location = await Location.getLastKnownPositionAsync({});
+        if (!location) {
+          location = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+        }
         targetLat = location.coords.latitude.toString();
         targetLon = location.coords.longitude.toString();
         targetCity = "My Location";
@@ -473,7 +483,31 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
   };
 
   useEffect(() => {
-    fetchLocationData();
+    const initializeAndFetch = async () => {
+      let hasCache = false;
+      try {
+        const resolvedCity = city ? String(city).trim() : 'Ratnapura';
+        const cacheKey = `rainix_cache_${isGps ? 'gps' : resolvedCity}`;
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          setCityData(parsed);
+          calculateOrbit(parsed.weather?.weather);
+          setIsLoading(false);
+          hasCache = true;
+        }
+      } catch (e) {
+        console.error("Failed to load cached weather on mount:", e);
+      }
+
+      if (!hasCache) {
+        setIsLoading(true);
+      }
+
+      fetchLocationData(hasCache);
+    };
+
+    initializeAndFetch();
   }, [city, lat, lon]);
 
   const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any, isPullRefresh = false) => {
@@ -531,6 +565,19 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
         setIsRefreshing(false);
         // Save to cache
         AsyncStorage.setItem(cacheKey, JSON.stringify(result.data)).catch(() => {});
+
+        // Update widget cache with fresh weather data
+        try {
+          const actualCity = result.data.city || result.data.weather?.city || resolvedCity;
+          import('../utils/widgetService').then(({ sendWeatherDataToWidget }) => {
+            sendWeatherDataToWidget(actualCity, result.data);
+            if (isGps) {
+              sendWeatherDataToWidget('My Location', result.data);
+            }
+          }).catch(err => console.error("Widget service dynamic import error:", err));
+        } catch (widgetErr) {
+          console.error("Failed to update widget data:", widgetErr);
+        }
       } else {
         setErrorMsg(`Could not retrieve weather for "${cityQuery}".`);
       }
@@ -748,6 +795,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
             onRefresh={onRefresh}
             tintColor="#ffffff"
             colors={["#60A5FA"]}
+            progressViewOffset={110}
           />
         }
       >
@@ -756,7 +804,7 @@ export default function WeatherScreen({ city, lat, lon, isGps, isActive = true, 
             <ActivityIndicator size="large" color="#ffffff" />
             <Text className="text-white mt-4">Loading weather data...</Text>
           </View>
-        ) : errorMsg ? (
+        ) : errorMsg && !cityData ? (
           <View className="flex-1 justify-center items-center mt-20 bg-white/10 p-6 rounded-3xl border border-white/20">
              <MaterialIcons name="error-outline" size={48} color="#fca5a5" />
              <Text className="text-xl font-bold text-white mt-4">Connection Error</Text>

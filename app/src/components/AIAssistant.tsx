@@ -548,7 +548,7 @@ export default function AIAssistant() {
         setIsLoading(false);
       };
 
-      es.addEventListener("status", (e: any) => {
+      es.addEventListener("status" as any, (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           statusLine = payload.content || "";
@@ -556,7 +556,7 @@ export default function AIAssistant() {
         } catch (_) {}
       });
 
-      es.addEventListener("thinking", (e: any) => {
+      es.addEventListener("thinking" as any, (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           thinkingText = payload.content || "";
@@ -564,7 +564,7 @@ export default function AIAssistant() {
         } catch (_) {}
       });
 
-      es.addEventListener("final_partial", (e: any) => {
+      es.addEventListener("final_partial" as any, (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           finalText = payload.content || "";
@@ -572,7 +572,7 @@ export default function AIAssistant() {
         } catch (_) {}
       });
 
-      es.addEventListener("detected_location", (e: any) => {
+      es.addEventListener("detected_location" as any, (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           if (payload.location) {
@@ -582,7 +582,7 @@ export default function AIAssistant() {
         } catch (_) {}
       });
 
-      es.addEventListener("detected_intent", (e: any) => {
+      es.addEventListener("detected_intent" as any, (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           if (payload.intent) {
@@ -592,7 +592,7 @@ export default function AIAssistant() {
         } catch (_) {}
       });
 
-      es.addEventListener("done", async (e: any) => {
+      es.addEventListener("done" as any, async (e: any) => {
         try {
           const payload = JSON.parse(e.data);
           await finish(payload.thinking, payload.final);
@@ -602,7 +602,7 @@ export default function AIAssistant() {
         activeEventSourceRef.current = null;
       });
 
-      es.addEventListener("error", (e: any) => {
+      es.addEventListener("error" as any, (e: any) => {
         es.close();
         updateAssistant({ text: "Unable to connect to rainiX AI backend stream.", isStreaming: false });
         setIsLoading(false);

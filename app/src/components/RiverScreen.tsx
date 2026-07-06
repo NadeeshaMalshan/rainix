@@ -1,19 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Dimensions, ActivityIndicator, TouchableOpacity, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, Dimensions, ActivityIndicator, TouchableOpacity, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Line, Path, Defs, LinearGradient as SvgLinearGradient, Stop, Circle } from 'react-native-svg';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, Extrapolation, interpolate, useAnimatedScrollHandler } from 'react-native-reanimated';
 import * as Location from 'expo-location';
-import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
+import Constants from 'expo-constants';
+import { WebView } from 'react-native-webview';
+import * as Notifications from 'expo-notifications';
+import { 
+  showOngoingRiverNotification, 
+  dismissOngoingRiverNotification,
+  addNotificationRemovedListener,
+  addNotificationRefreshedListener,
+  addNotificationOfflineListener
+} from 'weather-widget';
 
 import DynamicIsland from './DynamicIsland';
 import PromptInputBasic from './PromptInputBasic';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-// Removed WaterDropEffect as requested
 
 // --- Main River Screen ---
 interface RiverScreenProps {
@@ -32,6 +39,8 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
   const [showStationsDropdown, setShowStationsDropdown] = useState(false);
   const [hasGps, setHasGps] = useState(false);
   const [stationWeather, setStationWeather] = useState<any>(null);
+  const [isPinned, setIsPinned] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -53,6 +62,38 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
   }, []);
 
   const currentRiverName = query ? String(query).trim().replace(/-/g, ' ') : null;
+  let formattedRiverName = currentRiverName || 'Unknown';
+
+  useEffect(() => {
+    if (formattedRiverName) {
+      AsyncStorage.getItem('pinned_river_notif').then(pinned => {
+        if (pinned === formattedRiverName) {
+          setIsPinned(true);
+        } else {
+          setIsPinned(false);
+        }
+      });
+    }
+  }, [formattedRiverName]);
+
+  useEffect(() => {
+    const subRemoved = addNotificationRemovedListener(() => {
+      setIsPinned(false);
+    });
+    const subRefreshed = addNotificationRefreshedListener(() => {
+      onRefresh();
+    });
+    const subOffline = addNotificationOfflineListener(() => {
+      setIsOffline(true);
+    });
+
+    return () => {
+      subRemoved.remove();
+      subRefreshed.remove();
+      subOffline.remove();
+    };
+  }, [query, lat, lon]);
+
   const isFavorite = favorites.some((f: any) => f.name.toLowerCase() === currentRiverName?.toLowerCase());
 
   const toggleFavorite = async () => {
@@ -84,6 +125,69 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     }
   };
 
+  const handleTogglePin = async () => {
+    if (!activeRiver) return;
+    try {
+      if (isPinned) {
+        dismissOngoingRiverNotification();
+        await AsyncStorage.removeItem('pinned_river_notif');
+        await AsyncStorage.removeItem('pinned_river_config');
+        setIsPinned(false);
+      } else {
+        const { status: existingStatus } = await Notifications.getPermissionsAsync();
+        let finalStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+          const { status: askStatus } = await Notifications.requestPermissionsAsync();
+          finalStatus = askStatus;
+        }
+        if (finalStatus !== 'granted') {
+          Alert.alert(
+            "Notification Permission Required",
+            "Rainix requires notification permissions to pin the river status to your Notification Bar and Samsung Now Bar. This allows you to monitor flood levels in real-time even when your phone is locked.",
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Open Settings", onPress: () => require('react-native').Linking.openSettings() }
+            ]
+          );
+          return;
+        }
+
+        const currentNum = parseFloat(String(currentRiverLevel));
+        const prevPoint = chartData.length > 1 ? chartData[chartData.length - 2] : null;
+        const prevNum = prevPoint ? parseFloat(String(prevPoint.y !== undefined ? prevPoint.y : prevPoint.value)) : NaN;
+        const trend = !isNaN(currentNum) && !isNaN(prevNum)
+          ? (currentNum > prevNum ? 'rising' : (currentNum < prevNum ? 'falling' : 'stable'))
+          : 'stable';
+
+        const pinConfig = {
+          riverName: formattedRiverName,
+          stationName: activeRiver.name,
+          query: query || activeRiver.name,
+          lat: activeRiver.lat || lat,
+          lon: activeRiver.lon || lon
+        };
+        await AsyncStorage.setItem('pinned_river_notif', formattedRiverName);
+        await AsyncStorage.setItem('pinned_river_config', JSON.stringify(pinConfig));
+        
+        // Cache last known values for boots/retries
+        await AsyncStorage.setItem(`last_known_level_${formattedRiverName}`, String(currentRiverLevel));
+        await AsyncStorage.setItem(`last_known_status_${formattedRiverName}`, riverState.toUpperCase());
+
+        showOngoingRiverNotification(
+          formattedRiverName,
+          `${activeRiver.name} Station`,
+          `${currentRiverLevel}m`,
+          riverState.toUpperCase(),
+          trend,
+          query || activeRiver.name
+        );
+        setIsPinned(true);
+      }
+    } catch (err) {
+      console.error("Failed to pin notification", err);
+    }
+  };
+
   useEffect(() => {
     const fetchLocationData = async () => {
       let targetCity = query ? String(query).trim().replace(/-/g, ' ') : null;
@@ -95,11 +199,11 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     fetchLocationData();
   }, [query, lat, lon]);
 
-  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any, isPullRefresh = false) => {
+  const fetchData = async (cityQuery: string | null, targetLat: any, targetLon: any, isPullRefresh = false, retryCount = 0) => {
     let resolvedCity = cityQuery || 'My Location';
     const cacheKey = `rainix_river_cache_${resolvedCity}`;
 
-    if (!isPullRefresh) {
+    if (!isPullRefresh && retryCount === 0) {
       try {
         const cached = await AsyncStorage.getItem(cacheKey);
         if (cached) {
@@ -138,15 +242,24 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
         setCityData(result.data);
         setIsLoading(false);
         setIsRefreshing(false);
+        setIsOffline(false);
         AsyncStorage.setItem(cacheKey, JSON.stringify(result.data)).catch(() => {});
-      } else if (!cityData) {
-        setIsLoading(false);
-        setIsRefreshing(false);
+      } else {
+        throw new Error("API responded with success: false");
       }
     } catch (err) {
       console.error(err);
-      if (!cityData) setIsLoading(false);
-      setIsRefreshing(false);
+      if (retryCount < 5) {
+        const backoffTime = Math.pow(2, retryCount) * 1500;
+        console.log(`Fetch failed, retrying in ${backoffTime}ms (Attempt ${retryCount + 1})...`);
+        setTimeout(() => {
+          fetchData(cityQuery, targetLat, targetLon, isPullRefresh, retryCount + 1);
+        }, backoffTime);
+      } else {
+        setIsOffline(true);
+        if (!cityData) setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   };
 
@@ -174,7 +287,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
 
   const formattedCity = activeRiver ? activeRiver.name : (cityData?.weather?.city || query?.replace(/-/g, ' ') || 'Unknown');
   const formattedCountry = activeRiver ? (activeRiver.basin ? `${activeRiver.basin} Basin` : (cityData?.weather?.city || '')) : (cityData?.weather?.country || 'Sri Lanka');
-  const formattedRiverName = activeRiver ? (activeRiver.originalName || activeRiver.river || activeRiver.basin || activeRiver.name) : formattedCity;
+  formattedRiverName = activeRiver ? (activeRiver.originalName || activeRiver.river || activeRiver.basin || activeRiver.name) : formattedCity;
 
   const alertVal = activeRiver?.alertLevels?.find((x: any) => x.name === 'alert')?.value || activeRiver?.levels?.alert || '--';
   const minorVal = activeRiver?.alertLevels?.find((x: any) => x.name === 'minor')?.value || activeRiver?.levels?.minor || '--';
@@ -212,6 +325,10 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     }
   };
 
+  // --- Float Coordinate Parsing for Map Safety ---
+  const riverLat = activeRiver?.lat ? parseFloat(String(activeRiver.lat)) : null;
+  const riverLon = activeRiver?.lon ? parseFloat(String(activeRiver.lon)) : null;
+
   let minRiverLevel = '--';
   let maxRiverLevel = '--';
   let chartData: any[] = [];
@@ -220,7 +337,10 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     if (chartArr && chartArr.length > 0) {
       chartData = chartArr.filter((d: any) => (d.y !== null && d.y !== undefined) || (d.value !== null && d.value !== undefined));
       if (chartData.length > 0) {
-        const values = chartData.map((d: any) => d.y !== undefined ? d.y : d.value);
+        const values = chartData.map((d: any) => {
+          const v = d.y !== undefined ? d.y : d.value;
+          return parseFloat(String(v)) || 0;
+        });
         minRiverLevel = Math.min(...values).toFixed(1);
         maxRiverLevel = Math.max(...values).toFixed(1);
       }
@@ -249,7 +369,10 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
   let yMaxChart = 10, yMinChart = 0;
 
   if (chartData.length > 0) {
-    const values = chartData.map(d => d.y !== undefined ? d.y : d.value);
+    const values = chartData.map(d => {
+      const v = d.y !== undefined ? d.y : d.value;
+      return parseFloat(String(v)) || 0;
+    });
     const times = chartData.map(d => {
       if (d.x !== undefined) return typeof d.x === 'string' ? new Date(d.x).getTime() : d.x;
       return new Date(d.time).getTime();
@@ -259,7 +382,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
       activeRiver?.alertLevels?.find((x: any) => x.name === 'major')?.value || activeRiver?.levels?.major || 0,
       activeRiver?.alertLevels?.find((x: any) => x.name === 'minor')?.value || activeRiver?.levels?.minor || 0,
       activeRiver?.alertLevels?.find((x: any) => x.name === 'alert')?.value || activeRiver?.levels?.alert || 0,
-    ].filter(v => parseFloat(v) > 0).map(v => parseFloat(v));
+    ].filter(v => parseFloat(String(v)) > 0).map(v => parseFloat(String(v)));
     
     yMaxChart = Math.ceil(Math.max(12, Math.max(...values) * 1.1, ...thresholds) / 2) * 2;
     yMinChart = 0;
@@ -267,7 +390,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
     const minT = Math.min(...times), maxT = Math.max(...times);
     
     activePoints = chartData.map((d, i) => {
-      const v = d.y !== undefined ? d.y : d.value;
+      const v = parseFloat(String(d.y !== undefined ? d.y : d.value)) || 0;
       const t = d.x !== undefined ? (typeof d.x === 'string' ? new Date(d.x).getTime() : d.x) : new Date(d.time).getTime();
       const xPos = times.length > 1 ? ((t - minT) / (maxT - minT)) * chartWidth : chartWidth / 2;
       const yPos = chartHeight - (((v - yMinChart) / (yMaxChart - yMinChart)) * chartHeight);
@@ -305,7 +428,10 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      
+      {/* Background layer */}
+      <View style={{ ...StyleSheet.absoluteFill, backgroundColor: '#050a15' } as any} pointerEvents="none" />
       <LinearGradient colors={getBackgroundGradient(riverState) as [string, string]} style={{ flex: 1 }}>
 
         <Animated.ScrollView 
@@ -325,6 +451,15 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
           <View style={{ height: 110 }} />
 
           <View className="px-6 flex-1 items-center pb-8">
+            {isOffline && (
+              <View className="w-full bg-red-900/30 border border-red-500/30 rounded-2xl p-4 mb-6 flex-row items-center gap-3">
+                <Feather name="wifi-off" size={20} color="#f87171" />
+                <View className="flex-1">
+                  <Text className="text-red-400 font-bold text-sm">Offline</Text>
+                  <Text className="text-white/60 text-xs mt-0.5">Displaying last known water level</Text>
+                </View>
+              </View>
+            )}
             {/* River Header */}
             <View className="relative z-50 w-full items-center">
               <TouchableOpacity onPress={() => { if (rivers.length > 1) setShowStationsDropdown(!showStationsDropdown); }} activeOpacity={0.8} className="flex-row items-center justify-center mb-1">
@@ -358,6 +493,38 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
                 {trendIcon && currentRiverLevel !== '--' && <Feather name={trendIcon as any} size={32} color={trendColor} style={{ marginLeft: 6 }} />}
               </View>
             </View>
+
+            {/* Add to Notification Bar Button */}
+            {activeRiver && currentRiverLevel !== '--' && (
+              <TouchableOpacity
+                onPress={handleTogglePin}
+                activeOpacity={0.8}
+                style={{
+                  width: '100%',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isPinned ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)',
+                  borderColor: isPinned ? '#f87171' : '#60a5fa',
+                  borderWidth: 1.5,
+                  borderRadius: 20,
+                  paddingHorizontal: 24,
+                  paddingVertical: 16,
+                  marginBottom: 24,
+                  gap: 10,
+                  shadowColor: isPinned ? '#ef4444' : '#3b82f6',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.15,
+                  shadowRadius: 10,
+                  elevation: 2,
+                }}
+              >
+                <Feather name={isPinned ? "trash-2" : "pin"} size={18} color={isPinned ? "#f87171" : "#60a5fa"} />
+                <Text style={{ color: isPinned ? "#f87171" : "#60a5fa", fontWeight: '700', fontSize: 16 }}>
+                  {isPinned ? "🗑 Remove from Notification Bar" : "📌 Add to Notification Bar"}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {/* 24-Hour Trend Card */}
             <View style={{ width: '100%', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 24, padding: 24, marginTop: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', zIndex: 10 }}>
@@ -424,7 +591,7 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
                 <View>
                   <Text className="text-white/60 text-xs uppercase font-semibold mb-1">Station Weather</Text>
                   <Text className="text-white text-lg font-medium">{activeRiver.name} Station</Text>
-                  <Text className="text-white/40 text-[10px] mt-1">{activeRiver.lat?.toFixed(4)}° N, {activeRiver.lon?.toFixed(4)}° E</Text>
+                  <Text className="text-white/40 text-[10px] mt-1">{riverLat?.toFixed(4)}° N, {riverLon?.toFixed(4)}° E</Text>
                 </View>
                 <View className="items-end">
                   {stationWeather?.temperature_2m !== undefined && <Text className="text-white text-3xl font-light">{stationWeather.temperature_2m}°</Text>}
@@ -439,43 +606,114 @@ export default function RiverScreen({ query, lat, lon, isStandalone = false }: R
             )}
 
             {/* Stations Map */}
-            {activeRiver && activeRiver.lat && activeRiver.lon ? (
-              <View style={{ width: '100%', height: 220, borderRadius: 24, marginTop: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', overflow: 'hidden', backgroundColor: '#1c1c1e' }}>
-                <MapView
-                  provider={PROVIDER_DEFAULT}
-                  style={StyleSheet.absoluteFillObject}
-                  initialRegion={{
-                    latitude: activeRiver.lat,
-                    longitude: activeRiver.lon,
-                    latitudeDelta: 0.1,
-                    longitudeDelta: 0.1,
-                  }}
-                  region={{
-                    latitude: activeRiver.lat,
-                    longitude: activeRiver.lon,
-                    latitudeDelta: 0.1,
-                    longitudeDelta: 0.1,
-                  }}
-                  userInterfaceStyle="dark"
-                >
-                  {rivers.map((r: any, idx: number) => (
-                    r.lat && r.lon ? (
-                      <Marker
-                        key={idx}
-                        coordinate={{ latitude: r.lat, longitude: r.lon }}
-                        title={r.name}
-                        description={`${r.currentLevel || '--'}m`}
-                        pinColor={idx === selectedRiverIdx ? '#3b82f6' : '#9ca3af'}
-                        onPress={() => setSelectedRiverIdx(idx)}
-                      />
-                    ) : null
-                  ))}
-                </MapView>
-                <View className="absolute top-3 left-3 bg-black/60 px-3 py-1.5 rounded-full border border-white/20">
-                  <Text className="text-white text-xs font-semibold">Station Locations</Text>
+            {activeRiver && riverLat && riverLon && !isNaN(riverLat) && !isNaN(riverLon) ? (() => {
+              const mapHtml = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <meta charset="utf-8" />
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+                  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+                  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                  <style>
+                    body { margin: 0; padding: 0; background-color: #111827; overflow: hidden; }
+                    #map { width: 100vw; height: 100vh; }
+                    .leaflet-bar { border: none !important; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3) !important; }
+                    .leaflet-bar a { background-color: #1f2937 !important; color: #f9fafb !important; border: 1px solid rgba(255, 255, 255, 0.1) !important; }
+                    .leaflet-bar a:hover { background-color: #374151 !important; }
+                    .leaflet-control-zoom { margin: 12px !important; }
+                    .leaflet-control-attribution { display: none !important; }
+                  </style>
+                </head>
+                <body>
+                  <div id="map"></div>
+                  <script>
+                    var map = L.map('map', {
+                      zoomControl: true,
+                      attributionControl: false
+                    }).setView([${riverLat}, ${riverLon}], 10);
+
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                      maxZoom: 19
+                    }).addTo(map);
+
+                    var blueIcon = new L.Icon({
+                      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                      shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                      iconSize: [25, 41],
+                      iconAnchor: [12, 41],
+                      popupAnchor: [1, -34],
+                      shadowSize: [41, 41]
+                    });
+
+                    var greyIcon = new L.Icon({
+                      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-grey.png',
+                      shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                      iconSize: [25, 41],
+                      iconAnchor: [12, 41],
+                      popupAnchor: [1, -34],
+                      shadowSize: [41, 41]
+                    });
+
+                    var markers = [
+                      ${rivers.map((r: any, idx: number) => {
+                        const rLat = r.lat ? parseFloat(String(r.lat)) : null;
+                        const rLon = r.lon ? parseFloat(String(r.lon)) : null;
+                        if (rLat && rLon && !isNaN(rLat) && !isNaN(rLon)) {
+                          return `{
+                            idx: ${idx},
+                            lat: ${rLat},
+                            lon: ${rLon},
+                            name: "${r.name.replace(/"/g, '\\"')}",
+                            level: "${(r.currentLevel || '--') + 'm'}",
+                            selected: ${idx === selectedRiverIdx}
+                          }`;
+                        }
+                        return null;
+                      }).filter(Boolean).join(',\n')}
+                    ];
+
+                    markers.forEach(function(m) {
+                      var marker = L.marker([m.lat, m.lon], { icon: m.selected ? blueIcon : greyIcon })
+                        .addTo(map)
+                        .bindPopup("<b>" + m.name + "</b><br>Level: " + m.level);
+                      
+                      if (m.selected) {
+                        marker.openPopup();
+                      }
+
+                      marker.on('click', function() {
+                        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select_station', index: m.idx }));
+                      });
+                    });
+                  </script>
+                </body>
+                </html>
+              `;
+
+              return (
+                <View style={{ width: '100%', height: 220, borderRadius: 24, marginTop: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', overflow: 'hidden', backgroundColor: '#111827' }}>
+                  <WebView
+                    originWhitelist={['*']}
+                    source={{ html: mapHtml }}
+                    style={{ backgroundColor: '#111827' }}
+                    javaScriptEnabled={true}
+                    domStorageEnabled={true}
+                    onMessage={(event) => {
+                      try {
+                        const data = JSON.parse(event.nativeEvent.data);
+                        if (data.type === 'select_station') {
+                          setSelectedRiverIdx(data.index);
+                        }
+                      } catch (err) {}
+                    }}
+                  />
+                  <View className="absolute top-3 left-3 bg-black/60 px-3 py-1.5 rounded-full border border-white/20" pointerEvents="none">
+                    <Text className="text-white text-xs font-semibold">Station Locations</Text>
+                  </View>
                 </View>
-              </View>
-            ) : null}
+              );
+            })() : null}
 
             {/* AI Prompt */}
             <View className="w-full mt-10">

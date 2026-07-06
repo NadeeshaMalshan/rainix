@@ -1,0 +1,49 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nadeeshamalshan.app.widget">
+
+    <application>
+        <!-- 2x1 Widget -->
+        <receiver android:name=".WeatherWidget2x1"
+            android:exported="true"
+            android:label="rainiX Widget (2x1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x1" />
+        </receiver>
+
+        <!-- 2x2 Widget -->
+        <receiver android:name=".WeatherWidget2x2"
+            android:exported="true"
+            android:label="rainiX Widget (2x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x2" />
+        </receiver>
+
+        <!-- 4x1 Widget -->
+        <receiver android:name=".WeatherWidget4x1"
+            android:exported="true"
+            android:label="rainiX Widget (4x1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x1" />
+        </receiver>
+
+        <!-- 4x2 Widget -->
+        <receiver android:name=".WeatherWidget4x2"
+            android:exported="true"
+            android:label="rainiX Widget (4x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x2" />
+        </receiver>
+    </application>
+</manifest>

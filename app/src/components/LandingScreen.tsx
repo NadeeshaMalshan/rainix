@@ -295,7 +295,7 @@ export default function LandingScreen({  pages,
   const textColor = theme === 'light' ? '#000000' : '#ffffff';
   const mutedTextColor = theme === 'light' ? '#666666' : '#a0a0a0';
   const cardColor = theme === 'light' ? '#f2f2f7' : '#1c1c1e';
-  const accentColor = Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_400') : textColor;
+  const accentColor = Platform.OS === 'android' && Platform.Version >= 31 ? PlatformColor('@android:color/system_accent1_200') : textColor;
 
   const handleDeleteFavorites = useCallback(() => {
      if (selectedItems.length === 0) return;
@@ -389,9 +389,6 @@ export default function LandingScreen({  pages,
           <TouchableOpacity onPress={() => { setIsMenuOpen(false); setIsEditMode(true); }} style={{ paddingVertical: 12 }}>
             <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Select</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/notifications'); }} style={{ paddingVertical: 12 }}>
-            <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Notifications</Text>
-          </TouchableOpacity>
           <TouchableOpacity onPress={() => { setIsMenuOpen(false); router.push('/settings'); }} style={{ paddingVertical: 12 }}>
             <Text style={{ color: 'white', fontSize: 17, fontWeight: '400' }}>Settings</Text>
           </TouchableOpacity>
@@ -399,7 +396,7 @@ export default function LandingScreen({  pages,
       )}
 
       {/* Small subtle background clouds */}
-      <View style={{ ...StyleSheet.absoluteFillObject, opacity: 0.3 }} pointerEvents="none">
+      <View style={{ ...StyleSheet.absoluteFill, opacity: 0.3 } as any} pointerEvents="none">
         <Cloud top={height * 0.05} width={128} height={64} duration={80000} delay={0} isNight={true} />
         <Cloud top={height * 0.15} width={160} height={80} duration={100000} delay={18000} isNight={true} />
         <Cloud top={height * 0.08} width={144} height={72} duration={120000} delay={36000} isNight={true} />
@@ -819,7 +816,7 @@ export default function LandingScreen({  pages,
                     <View style={{ backgroundColor: cardColor, borderRadius: 24, padding: 20, marginBottom: 24 }}>
                       <Text style={{ color: textColor, fontSize: 14, fontWeight: '600', marginBottom: 16 }}>Popular searches</Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-                        {recentSearches.map((item, idx) => (
+                        {recentSearches.map((item: any, idx: any) => (
                            <TouchableOpacity 
                              key={idx} 
                              style={{ borderWidth: 1, borderColor: theme === 'light' ? '#d1d1d6' : '#444444', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10 }}
@@ -833,11 +830,10 @@ export default function LandingScreen({  pages,
                     </View>
                   )}
                   
-                  {/* Favorites */}
                   {favorites.length > 0 && (
                     <View className="mb-6">
                       <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Favorites</Text>
-                      {favorites.map((item, idx) => (
+                      {favorites.map((item: any, idx: any) => (
                          <TouchableOpacity 
                            key={`fav-${idx}`} 
                            className="flex-row items-center px-2 py-3.5 mb-1"
@@ -854,7 +850,7 @@ export default function LandingScreen({  pages,
             ) : showSuggestions && suggestions.length > 0 ? (
                <View className="mb-6">
                   <Text style={{ color: mutedTextColor }} className="text-[13px] font-semibold mb-3 ml-2 uppercase tracking-wide">Search results</Text>
-                  {suggestions.map((s, idx) => (
+                  {suggestions.map((s: any, idx: any) => (
                      <TouchableOpacity 
                        key={idx} 
                        className="flex-row items-center px-2 py-3.5 mb-1"

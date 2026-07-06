@@ -1,0 +1,10 @@
+{
+  "name": "weather-widget",
+  "version": "1.0.0",
+  "description": "Android Home Screen Widgets for rainiX",
+  "main": "index.ts",
+  "types": "index.d.ts",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

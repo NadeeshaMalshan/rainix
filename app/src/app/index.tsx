@@ -47,6 +47,10 @@ export default function App() {
     
     const gpsListener = DeviceEventEmitter.addListener('gps_granted', () => {
       setHasGps(true);
+      setTimeout(() => {
+        scrollToPage(1);
+        setCurrentPage(1);
+      }, 150);
     });
 
     const removeGpsListener = DeviceEventEmitter.addListener('remove_gps', () => {
@@ -78,7 +82,7 @@ export default function App() {
     };
   }, []);
 
-  const pages = [{ type: 'landing', id: 'landing' }];
+  const pages: { type: string; id: string; name?: string; isRiver?: boolean }[] = [{ type: 'landing', id: 'landing' }];
   if (hasGps) pages.push({ type: 'gps', id: 'gps' });
   favorites.forEach(fav => pages.push({ type: 'fav', name: fav.name, id: `fav-${fav.name}`, isRiver: fav.isRiver }));
 

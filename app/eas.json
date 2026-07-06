@@ -1,0 +1,19 @@
+{
+  "build": {
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_NODE_API_URL": "https://rainix-hq9s.onrender.com",
+        "EXPO_PUBLIC_AI_API_URL": "https://nadeeshamalshan-rainix-ai.hf.space"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_NODE_API_URL": "https://rainix-hq9s.onrender.com",
+        "EXPO_PUBLIC_AI_API_URL": "https://nadeeshamalshan-rainix-ai.hf.space"
+      }
+    }
+  }
+}

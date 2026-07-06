@@ -15,6 +15,7 @@ import Animated, {
 import { MaterialIcons, Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 
 const { width } = Dimensions.get('window');
 
@@ -344,7 +345,9 @@ export default function DynamicIsland({ scrollY, weather, city, country, temp, c
                   )}
                   <TouchableOpacity onPress={() => {
                     DeviceEventEmitter.emit('open_search_overlay');
-                    router.push('/');
+                    if (isStandalone) {
+                      router.push('/');
+                    }
                   }} style={styles.iconBtn}>
                     <MaterialIcons name="search" size={28} color="white" />
                   </TouchableOpacity>
