@@ -1,7 +1,24 @@
 import { requireNativeModule, EventEmitter, Subscription } from 'expo';
 
-const WeatherWidget = requireNativeModule('WeatherWidget');
-const emitter = new EventEmitter(WeatherWidget);
+let WeatherWidget: any;
+let emitter: EventEmitter;
+
+try {
+  WeatherWidget = requireNativeModule('WeatherWidget');
+  emitter = new EventEmitter(WeatherWidget);
+} catch (e) {
+  console.warn("WeatherWidget native module not found. Make sure to build a new Dev Client APK.");
+  WeatherWidget = {
+    setWidgetCity: () => {},
+    updateCityWeatherData: () => {},
+    showOngoingRiverNotification: () => {},
+    dismissOngoingRiverNotification: () => {},
+  };
+  emitter = new EventEmitter({
+    addListener: () => ({ remove: () => {} }),
+    removeListeners: () => {},
+  } as any);
+}
 
 export function setWidgetCity(widgetId: number, cityName: string): void {
   WeatherWidget.setWidgetCity(widgetId, cityName);
