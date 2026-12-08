@@ -162,14 +162,14 @@ body.loading-active footer {
   display: none !important;
 }
 
-/* Live Liquid Glass optical layer (no frozen background snapshots) */
+/* Live WebGL Liquid Glass optical layer (no frozen background snapshots) */
 .liquid-glass-active {
   isolation: isolate;
 }
 
 .liquid-glass-ready {
-  background-color: rgba(255, 255, 255, 0.02) !important;
-  -webkit-backdrop-filter: blur(6px) saturate(180%) contrast(1.06) brightness(1.08) !important;
-  backdrop-filter: blur(6px) saturate(180%) contrast(1.06) brightness(1.08) !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28) !important;
 }
