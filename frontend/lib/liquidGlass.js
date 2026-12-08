@@ -1,7 +1,5 @@
 // Dynamic WebGL Liquid Glass engine adapted from dashersw/liquid-glass-js
 // https://github.com/dashersw/liquid-glass-js
-// Enhanced with real-time pointer specular reflection, Fresnel rim lighting,
-// chromatic dispersion, scroll reactivity, and periodic background re-sampling.
 
 const GLASS_SELECTOR = '.deep-frosted-pill, .deep-frosted-card, .glass-pane, [data-liquid-glass]';
 
@@ -144,15 +142,19 @@ const FS_SOURCE = `
       shapeNormal = normalize(coord - vec2(0.5, 0.5));
     } else {
       distFromEdgeShape = -roundedRectDistance(coord, u_resolution, u_borderRadius);
-      vec2 dir = coord - vec2(0.5, 0.5);
-      shapeNormal = length(dir) > 0.0 ? normalize(dir) : vec2(0.0, 1.0);
+      // Use box-edge normal so wide cards don't pinch in the center
+      vec2 pixelCoord = coord * u_resolution;
+      vec2 halfSize = u_resolution * 0.5;
+      vec2 d = pixelCoord - halfSize;
+      vec2 edgeDist = halfSize - abs(d);
+      if (edgeDist.x < edgeDist.y) {
+        shapeNormal = vec2(sign(d.x), 0.0);
+      } else {
+        shapeNormal = vec2(0.0, sign(d.y));
+      }
     }
     distFromEdgeShape = max(distFromEdgeShape, 0.0);
 
-    float distFromLeft = coord.x;
-    float distFromRight = 1.0 - coord.x;
-    float distFromTop = coord.y;
-    float distFromBottom = 1.0 - coord.y;
     float minDim = max(min(u_resolution.x, u_resolution.y), 1.0);
     float distFromEdge = distFromEdgeShape / minDim;
 
@@ -166,24 +168,13 @@ const FS_SOURCE = `
 
     vec2 baseRefraction = shapeNormal * totalIntensity;
 
-    float cornerProximityX = min(distFromLeft, distFromRight);
-    float cornerProximityY = min(distFromTop, distFromBottom);
-    float cornerDistance = max(cornerProximityX, cornerProximityY);
-    float cornerNormalized = cornerDistance * minDim;
-
-    float cornerBoost = exp(-cornerNormalized * 0.3) * u_cornerBoost;
-    vec2 cornerRefraction = shapeNormal * cornerBoost;
-
     vec2 perpendicular = vec2(-shapeNormal.y, shapeNormal.x);
-    float ripplePhase = distFromEdge * 25.0 - u_time * 1.1;
+    float ripplePhase = distFromEdge * 20.0 - u_time * 0.9;
     float rippleEffect = sin(ripplePhase) * u_rippleEffect * rimIntensity;
     vec2 textureRefraction = perpendicular * rippleEffect;
 
-    vec2 totalRefraction = baseRefraction + cornerRefraction + textureRefraction;
-    vec2 refractedCoord = textureCoord + totalRefraction;
-
-    // Chromatic dispersion along the curved glass rim
-    vec2 dispersionOffset = shapeNormal * (edgeIntensity * 0.0045 + rimIntensity * 0.002);
+    vec2 refractedCoord = textureCoord + baseRefraction + textureRefraction;
+    vec2 dispersionOffset = shapeNormal * (edgeIntensity * 0.003 + rimIntensity * 0.0015);
 
     vec4 color = vec4(0.0);
     vec2 texelSize = 1.0 / textureSize;
@@ -191,10 +182,10 @@ const FS_SOURCE = `
     vec2 blurStep = texelSize * sigma;
     float totalWeight = 0.0;
 
-    for (float i = -5.0; i <= 5.0; i += 1.0) {
-      for (float j = -5.0; j <= 5.0; j += 1.0) {
+    for (float i = -4.0; i <= 4.0; i += 1.0) {
+      for (float j = -4.0; j <= 4.0; j += 1.0) {
         float distance = length(vec2(i, j));
-        if (distance > 5.0) continue;
+        if (distance > 4.0) continue;
         float weight = exp(-(distance * distance) / (2.0 * sigma * sigma));
         vec2 offset = vec2(i, j) * blurStep;
         float r = texture2D(u_image, clamp(refractedCoord + dispersionOffset + offset, 0.0, 1.0)).r;
@@ -207,39 +198,29 @@ const FS_SOURCE = `
 
     color /= max(totalWeight, 0.0001);
 
-    // Subtle glass vertical tint
-    float gradientPosition = coord.y;
-    vec3 topTint = vec3(1.0, 1.0, 1.0);
-    vec3 bottomTint = vec3(0.7, 0.75, 0.85);
-    vec3 gradientTint = mix(topTint, bottomTint, gradientPosition);
-    color = vec4(mix(color.rgb, gradientTint, u_tintOpacity), color.a);
+    // Subtle dark-slate glass tint so white text remains crisp and readable
+    vec3 darkGlassTint = mix(vec3(0.08, 0.12, 0.20), vec3(0.04, 0.07, 0.13), coord.y);
+    color.rgb = mix(color.rgb, darkGlassTint, u_tintOpacity);
 
-    // Dynamic pointer-tracked & time-animated Fresnel specular reflection
+    // Dynamic pointer-tracked & time-animated Fresnel rim reflection
     vec2 pixelViewport = u_containerPosition + (coord - 0.5) * containerSize;
     vec2 toLight = u_mouse - pixelViewport;
     float lightDist = length(toLight);
     vec2 lightDir = lightDist > 1.0 ? normalize(toLight) : vec2(0.4, -0.8);
 
-    // Ambient rotating highlight blended with pointer light
-    vec2 ambientDir = normalize(vec2(cos(u_time * 0.35), sin(u_time * 0.25) - 0.5));
-    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.72));
+    vec2 ambientDir = normalize(vec2(cos(u_time * 0.4), sin(u_time * 0.3) - 0.4));
+    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.78));
 
-    // Curved 3D-like rim normal
-    float rimCurve = exp(-normalizedDistance * 0.16);
-    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * rimCurve * 1.4, 1.0));
-    vec3 lightVec3D = normalize(vec3(combinedLight, 0.65));
-    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 14.0);
+    // Concentrate reflection strictly on the curved rim/bevel (not flooding the interior)
+    float rimBevel = exp(-normalizedDistance * 0.45);
+    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * rimBevel * 1.6, 1.0));
+    vec3 lightVec3D = normalize(vec3(combinedLight, 0.55));
+    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 12.0);
 
-    // Broad soft pointer sheen across the glass surface
-    float pointerProximity = exp(-lightDist / max(minDim * 1.6, 180.0));
-    float fresnelRim = exp(-normalizedDistance * 0.35);
-    float dynamicHighlight = (spec * fresnelRim * 0.55) + (pointerProximity * 0.12) + (fresnelRim * 0.14);
+    float pointerProximity = exp(-lightDist / max(minDim * 1.1, 140.0));
+    float rimGlow = (spec * rimBevel * 0.45) + (rimBevel * pointerProximity * 0.22) + (rimBevel * 0.08);
 
-    // Subtle top-left-to-bottom-right glass reflection band
-    float sheenBand = smoothstep(0.35, 0.0, abs((coord.x * 0.7 + coord.y * 0.5) - (0.55 + 0.18 * sin(u_time * 0.4))));
-    dynamicHighlight += sheenBand * 0.045;
-
-    color.rgb += vec3(0.92, 0.96, 1.0) * dynamicHighlight;
+    color.rgb += vec3(0.88, 0.94, 1.0) * rimGlow;
 
     float maskDistance;
     if (isPill(u_resolution, u_borderRadius)) {
@@ -251,7 +232,9 @@ const FS_SOURCE = `
     }
     float mask = 1.0 - smoothstep(-1.0, 1.0, maskDistance);
 
-    gl_FragColor = vec4(color.rgb, mask);
+    // Keep interior semi-transparent so live animated clouds/rain show through dynamically
+    float glassAlpha = mix(0.58, 0.92, clamp(rimBevel + spec * 0.5, 0.0, 1.0));
+    gl_FragColor = vec4(color.rgb, mask * glassAlpha);
   }
 `;
 
@@ -269,8 +252,8 @@ export class LiquidGlassContainer {
     this.width = 0;
     this.height = 0;
     this.borderRadius = options.borderRadius ?? 24;
-    this.tintOpacity = options.tintOpacity ?? 0.12;
-    this.warp = options.warp ?? true;
+    this.tintOpacity = options.tintOpacity ?? 0.28;
+    this.warp = options.warp ?? false;
     this.canvas = null;
     this.gl = null;
     this.glRefs = null;
@@ -364,11 +347,16 @@ export class LiquidGlassContainer {
 
     try {
       const html2canvas = await loadHtml2Canvas();
-      const snapshot = await html2canvas(document.body, {
+      const target = document.querySelector('main') || document.body;
+      const snapshot = await html2canvas(target, {
         scale: 1,
         useCORS: true,
         allowTaint: true,
-        backgroundColor: null,
+        backgroundColor: '#0b1324',
+        width: window.innerWidth,
+        height: Math.max(window.innerHeight, target.scrollHeight),
+        windowWidth: window.innerWidth,
+        windowHeight: window.innerHeight,
         logging: false,
         ignoreElements: (el) => {
           if (!el || !el.classList) return false;
@@ -523,17 +511,17 @@ export class LiquidGlassContainer {
 
     gl.uniform2f(resolutionLoc, this.width, this.height);
     gl.uniform2f(textureSizeLoc, image.width, image.height);
-    gl.uniform1f(blurRadiusLoc, 5.5);
+    gl.uniform1f(blurRadiusLoc, 4.5);
     gl.uniform1f(borderRadiusLoc, this.borderRadius);
     gl.uniform1f(warpLoc, this.warp ? 1.0 : 0.0);
-    gl.uniform1f(edgeIntensityLoc, 0.016);
-    gl.uniform1f(rimIntensityLoc, 0.075);
-    gl.uniform1f(baseIntensityLoc, 0.012);
-    gl.uniform1f(edgeDistanceLoc, 0.15);
-    gl.uniform1f(rimDistanceLoc, 0.8);
-    gl.uniform1f(baseDistanceLoc, 0.1);
-    gl.uniform1f(cornerBoostLoc, 0.025);
-    gl.uniform1f(rippleEffectLoc, 0.12);
+    gl.uniform1f(edgeIntensityLoc, 0.012);
+    gl.uniform1f(rimIntensityLoc, 0.045);
+    gl.uniform1f(baseIntensityLoc, 0.008);
+    gl.uniform1f(edgeDistanceLoc, 0.18);
+    gl.uniform1f(rimDistanceLoc, 0.85);
+    gl.uniform1f(baseDistanceLoc, 0.12);
+    gl.uniform1f(cornerBoostLoc, 0.018);
+    gl.uniform1f(rippleEffectLoc, 0.08);
     gl.uniform1f(tintOpacityLoc, this.tintOpacity);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -560,7 +548,6 @@ export class LiquidGlassContainer {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
-    // Skip off-screen cards to keep 60fps smooth
     if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
 
     const scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
@@ -619,7 +606,6 @@ function startAnimationLoop() {
     animLoopId = requestAnimationFrame(tick);
     if (document.hidden || LiquidGlassContainer.instances.size === 0) return;
 
-    // Smoothly interpolate pointer coordinates for fluid specular reflection
     const m = LiquidGlassContainer.mouse;
     m.x += (m.targetX - m.x) * 0.14;
     m.y += (m.targetY - m.y) * 0.14;
@@ -668,7 +654,6 @@ export function initLiquidGlassObserver() {
       { passive: true }
     );
 
-    // Periodically refresh background snapshot so moving clouds/animations reflect dynamically
     snapshotIntervalId = window.setInterval(() => {
       if (!document.hidden && LiquidGlassContainer.instances.size > 0) {
         LiquidGlassContainer.captureSnapshot();
