@@ -1025,7 +1025,7 @@ export default function WeatherDashboard() {
                 <WeatherMetricsRow weather={weather} />
                 <SunMoonCards weather={weather} />
                 {rivers.length > 0 && <RiverGaugeChart activeRiver={rivers[0]} />}
-                <MapWrapper coordinates={cityData?.weather?.coordinates} radarUrl={cityData?.radar?.tileUrl} />
+                <MapWrapper coordinates={cityData?.weather?.coordinates} cityName={formattedCity} />
               </div>
 
               

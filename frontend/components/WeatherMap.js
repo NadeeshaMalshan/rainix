@@ -1,10 +1,13 @@
 import React from 'react';
 
-const WeatherMap = ({ coordinates }) => {
+const WeatherMap = ({ coordinates, cityName }) => {
   const lat = coordinates?.latitude ?? 4.6;
   const lon = coordinates?.longitude ?? 80.1;
   const zoom = coordinates ? 7 : 4;
-  const ventuskyUrl = `https://embed.ventusky.com/?p=${lat};${lon};${zoom}&l=rain-3h`;
+  const pinParam = coordinates
+    ? `&pin=${lat};${lon};dot${cityName ? `;${encodeURIComponent(cityName)}` : ''}`
+    : '';
+  const ventuskyUrl = `https://embed.ventusky.com/?p=${lat};${lon};${zoom}&l=rain-3h${pinParam}`;
 
   return (
     <div className="w-full max-w-[1600px] w-[95vw] mx-auto mt-6 px-2 md:px-6 mb-12">

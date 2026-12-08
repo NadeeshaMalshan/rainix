@@ -13,8 +13,8 @@ const DynamicMap = dynamic(() => import('./WeatherMap'), {
   )
 });
 
-const MapWrapper = ({ coordinates, radarUrl }) => {
-  return <DynamicMap coordinates={coordinates} radarUrl={radarUrl} />;
+const MapWrapper = ({ coordinates, cityName }) => {
+  return <DynamicMap coordinates={coordinates} cityName={cityName} />;
 };
 
 export default MapWrapper;
