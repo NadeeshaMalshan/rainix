@@ -1,6 +1,6 @@
-// Real-Time WebGL Liquid Glass Engine (adapted from dashersw/liquid-glass-js)
-// Uses ONE shared offscreen WebGL context blitted to lightweight 2D canvases per component,
-// avoiding Chrome's 8-16 WebGL context limit while delivering real-time live refraction.
+// High-Performance Real-Time WebGL Liquid Glass Engine (adapted from dashersw/liquid-glass-js)
+// Uses ONE fixed-size shared offscreen WebGL canvas (no per-frame framebuffer reallocation),
+// 0.5x glass render scale + fast 9-tap blur, and cached background gradient sampling.
 
 const GLASS_SELECTOR = '.deep-frosted-pill, .deep-frosted-card, .glass-pane, [data-liquid-glass]';
 
@@ -20,6 +20,7 @@ const FS_SOURCE = `
   uniform sampler2D u_image;
   uniform vec2 u_resolution;
   uniform vec2 u_viewportSize;
+  uniform vec2 u_glCanvasSize;
   uniform float u_blurRadius;
   uniform float u_borderRadius;
   uniform vec2 u_containerPosition;
@@ -143,29 +144,25 @@ const FS_SOURCE = `
     vec2 refractedCoord = textureCoord + baseRefraction + textureRefraction;
     vec2 dispersionOffset = shapeNormal * (edgeIntensity * 0.0045 + rimIntensity * 0.002);
 
-    vec4 color = vec4(0.0);
+    // Fast 9-tap Gaussian blur + chromatic dispersion (9x faster than 81-tap)
     vec2 texelSize = 1.0 / viewportSize;
-    float sigma = max(u_blurRadius / 2.0, 0.5);
-    vec2 blurStep = texelSize * sigma * 2.0;
+    vec2 blurStep = texelSize * u_blurRadius * 2.2;
+    vec4 color = vec4(0.0);
     float totalWeight = 0.0;
 
-    for (float i = -4.0; i <= 4.0; i += 1.0) {
-      for (float j = -4.0; j <= 4.0; j += 1.0) {
-        float distance = length(vec2(i, j));
-        if (distance > 4.0) continue;
-        float weight = exp(-(distance * distance) / (2.0 * sigma * sigma));
+    for (float i = -1.0; i <= 1.0; i += 1.0) {
+      for (float j = -1.0; j <= 1.0; j += 1.0) {
+        float w = (i == 0.0 && j == 0.0) ? 0.25 : ((i == 0.0 || j == 0.0) ? 0.125 : 0.0625);
         vec2 offset = vec2(i, j) * blurStep;
         float r = texture2D(u_image, clamp(refractedCoord + dispersionOffset + offset, 0.0, 1.0)).r;
         float g = texture2D(u_image, clamp(refractedCoord + offset, 0.0, 1.0)).g;
         float b = texture2D(u_image, clamp(refractedCoord - dispersionOffset + offset, 0.0, 1.0)).b;
-        color += vec4(r, g, b, 1.0) * weight;
-        totalWeight += weight;
+        color += vec4(r, g, b, 1.0) * w;
+        totalWeight += w;
       }
     }
+    color /= totalWeight;
 
-    color /= max(totalWeight, 0.0001);
-
-    // Subtle dark-slate glass tint for crisp white text legibility
     vec3 darkGlassTint = mix(vec3(0.08, 0.12, 0.20), vec3(0.04, 0.07, 0.13), coord.y);
     color.rgb = mix(color.rgb, darkGlassTint, u_tintOpacity);
 
@@ -202,11 +199,13 @@ const FS_SOURCE = `
   }
 `;
 
-// Shared live background compositor (0.5x viewport scale)
+// Shared live background compositor (0.25x viewport scale for ultra-fast CPU/GPU transfer)
 let liveBgCanvas = null;
 let liveBgCtx = null;
+let cachedGradColors = null;
+let lastGradCheck = 0;
 
-// Single shared WebGL renderer (prevents hitting Chrome's 8-16 WebGL context limit)
+// Fixed-size shared WebGL renderer (never reallocates framebuffer per card)
 let sharedGL = null;
 
 function getSharedWebGL() {
@@ -214,6 +213,9 @@ function getSharedWebGL() {
   if (sharedGL) return sharedGL;
 
   const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+
   const gl = canvas.getContext('webgl', {
     preserveDrawingBuffer: true,
     alpha: true,
@@ -310,10 +312,10 @@ function parseLinearGradientColors(bgImage) {
   return matches && matches.length >= 2 ? matches : null;
 }
 
-function updateLiveBackgroundCanvas() {
+function updateLiveBackgroundCanvas(now) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
 
-  const scale = 0.5;
+  const scale = 0.25;
   const w = Math.max(1, Math.ceil(window.innerWidth * scale));
   const h = Math.max(1, Math.ceil(window.innerHeight * scale));
 
@@ -329,14 +331,17 @@ function updateLiveBackgroundCanvas() {
   const ctx = liveBgCtx;
   if (!ctx) return null;
 
-  const rootBgEl = document.querySelector('main > div') || document.body;
-  const rootStyle = window.getComputedStyle(rootBgEl);
-  const gradColors = parseLinearGradientColors(rootStyle.backgroundImage);
+  if (!cachedGradColors || now - lastGradCheck > 500) {
+    lastGradCheck = now;
+    const rootBgEl = document.querySelector('main > div') || document.body;
+    const rootStyle = window.getComputedStyle(rootBgEl);
+    cachedGradColors = parseLinearGradientColors(rootStyle.backgroundImage);
+  }
 
-  if (gradColors) {
+  if (cachedGradColors) {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    gradColors.forEach((col, idx) => {
-      grad.addColorStop(idx / (gradColors.length - 1), col);
+    cachedGradColors.forEach((col, idx) => {
+      grad.addColorStop(idx / (cachedGradColors.length - 1), col);
     });
     ctx.fillStyle = grad;
   } else {
@@ -347,14 +352,11 @@ function updateLiveBackgroundCanvas() {
   const celestialImgs = document.querySelectorAll('img[alt="Sun"], img[alt="Moon"]');
   celestialImgs.forEach((img) => {
     if (!img.complete || img.naturalWidth === 0) return;
-    const style = window.getComputedStyle(img.parentElement || img);
-    if (style.display === 'none' || style.visibility === 'hidden') return;
+    const parent = img.parentElement;
+    if (parent && parent.classList.contains('hidden')) return;
     const rect = img.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-    ctx.save();
-    ctx.globalAlpha = parseFloat(style.opacity || '1');
     ctx.drawImage(img, rect.left * scale, rect.top * scale, rect.width * scale, rect.height * scale);
-    ctx.restore();
   });
 
   const clouds = document.querySelectorAll('img.weather-cloud');
@@ -364,14 +366,8 @@ function updateLiveBackgroundCanvas() {
     if (rect.right < 0 || rect.left > window.innerWidth || rect.bottom < 0 || rect.top > window.innerHeight) {
       return;
     }
-    const style = window.getComputedStyle(cloud);
-    const opacity = parseFloat(style.opacity || '0.7');
-    if (opacity <= 0.01) return;
     ctx.save();
-    ctx.globalAlpha = opacity;
-    if (style.filter && style.filter !== 'none') {
-      ctx.filter = style.filter;
-    }
+    ctx.globalAlpha = 0.65;
     ctx.drawImage(cloud, rect.left * scale, rect.top * scale, rect.width * scale, rect.height * scale);
     ctx.restore();
   });
@@ -388,6 +384,8 @@ export class LiquidGlassContainer {
     this.element = element;
     this.width = 0;
     this.height = 0;
+    this.renderW = 0;
+    this.renderH = 0;
     this.borderRadius = options.borderRadius ?? 24;
     this.tintOpacity = options.tintOpacity ?? 0.24;
     this.canvas = null;
@@ -453,27 +451,26 @@ export class LiquidGlassContainer {
     if (newWidth !== this.width || newHeight !== this.height) {
       this.width = newWidth;
       this.height = newHeight;
-      this.canvas.width = newWidth;
-      this.canvas.height = newHeight;
+      // Render at 0.5x resolution into each card's 2D canvas (4x fewer shader pixels)
+      this.renderW = Math.max(1, Math.ceil(newWidth * 0.5));
+      this.renderH = Math.max(1, Math.ceil(newHeight * 0.5));
+      this.canvas.width = this.renderW;
+      this.canvas.height = this.renderH;
     }
   }
 
-  render(now, renderer) {
+  render(now, renderer, rect) {
     if (this.destroyed || !this.initialized || !this.ctx2d || !this.canvas) return;
-    const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-
     if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
 
     const { gl, canvas: glCanvas } = renderer;
-    if (glCanvas.width !== this.width || glCanvas.height !== this.height) {
-      glCanvas.width = this.width;
-      glCanvas.height = this.height;
-    }
+    const rw = Math.min(this.renderW, glCanvas.width);
+    const rh = Math.min(this.renderH, glCanvas.height);
 
     const elapsed = (now - LiquidGlassContainer.startTime) * 0.001;
 
-    gl.viewport(0, 0, this.width, this.height);
+    gl.viewport(0, 0, rw, rh);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(renderer.resolutionLoc, this.width, this.height);
     gl.uniform2f(renderer.viewportSizeLoc, window.innerWidth, window.innerHeight);
@@ -488,8 +485,10 @@ export class LiquidGlassContainer {
     );
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    this.ctx2d.clearRect(0, 0, this.width, this.height);
-    this.ctx2d.drawImage(glCanvas, 0, 0, this.width, this.height);
+    // Source in WebGL canvas is bottom-left origin (0, glCanvas.height - rh)
+    const srcY = glCanvas.height - rh;
+    this.ctx2d.clearRect(0, 0, this.renderW, this.renderH);
+    this.ctx2d.drawImage(glCanvas, 0, srcY, rw, rh, 0, 0, this.renderW, this.renderH);
   }
 
   destroy() {
@@ -511,6 +510,7 @@ export class LiquidGlassContainer {
 let observerInitialized = false;
 let mutationObserver = null;
 let animLoopId = null;
+let lastFrameTime = 0;
 
 function attachAllGlassElements() {
   if (typeof document === 'undefined') return;
@@ -529,21 +529,35 @@ function startAnimationLoop() {
     animLoopId = requestAnimationFrame(tick);
     if (document.hidden || LiquidGlassContainer.instances.size === 0) return;
 
+    // Smooth ~30fps cap to prevent main-thread saturation
+    if (now - lastFrameTime < 32) return;
+    lastFrameTime = now;
+
     const renderer = getSharedWebGL();
     if (!renderer) return;
 
     const m = LiquidGlassContainer.mouse;
-    m.x += (m.targetX - m.x) * 0.14;
-    m.y += (m.targetY - m.y) * 0.14;
+    m.x += (m.targetX - m.x) * 0.2;
+    m.y += (m.targetY - m.y) * 0.2;
 
-    const bgCanvas = updateLiveBackgroundCanvas();
+    const bgCanvas = updateLiveBackgroundCanvas(now);
     if (bgCanvas) {
       const { gl, texture } = renderer;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgCanvas);
     }
 
-    LiquidGlassContainer.instances.forEach((inst) => inst.render(now, renderer));
+    // Batch all DOM rect reads before canvas writes to avoid layout thrashing
+    const rects = [];
+    LiquidGlassContainer.instances.forEach((inst) => {
+      if (!inst.destroyed && inst.canvas) {
+        rects.push([inst, inst.canvas.getBoundingClientRect()]);
+      }
+    });
+
+    for (let i = 0; i < rects.length; i++) {
+      rects[i][0].render(now, renderer, rects[i][1]);
+    }
   };
 
   animLoopId = requestAnimationFrame(tick);
@@ -551,6 +565,7 @@ function startAnimationLoop() {
 
 export function refreshLiquidGlassSnapshot() {
   if (typeof window === 'undefined') return;
+  cachedGradColors = null;
   attachAllGlassElements();
 }
 
