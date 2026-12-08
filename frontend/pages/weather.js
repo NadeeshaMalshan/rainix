@@ -842,6 +842,7 @@ export default function WeatherDashboard() {
 
       <div 
         onScroll={handleScroll}
+        data-liquid-bg-ignore="true"
         className={`font-poppins overflow-x-hidden overflow-y-auto custom-scrollbar w-full max-w-full h-full relative flex flex-col justify-between select-none pb-12 z-30`}
       >
         <div className={`responsive-weather-search transition-opacity duration-500 ${isLoading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>

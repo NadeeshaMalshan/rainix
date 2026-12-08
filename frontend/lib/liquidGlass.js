@@ -1,8 +1,34 @@
-// Real-time WebGL Liquid Glass optical rim & reflection layer
-// Combines native live backdrop-filter (zero frozen background snapshots)
-// with a dynamic WebGL SDF Fresnel specular & caustic reflection shader.
+// Live WebGL + SVG Liquid Glass Engine (Zero frozen background snapshots)
+// Combines real-time native backdrop-filter + SVG feDisplacementMap edge refraction
+// with a dynamic WebGL SDF curved-bezel, chromatic rim, and pointer-tracked specular shader.
 
 const GLASS_SELECTOR = '.deep-frosted-pill, .deep-frosted-card, .glass-pane, [data-liquid-glass]';
+
+function ensureSvgRefractionFilter() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('liquid-glass-svg-defs')) return;
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('id', 'liquid-glass-svg-defs');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.position = 'fixed';
+  svg.style.pointerEvents = 'none';
+  svg.style.opacity = '0';
+
+  svg.innerHTML = `
+    <defs>
+      <filter id="liquid-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.012" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="22" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  `;
+
+  document.body.appendChild(svg);
+}
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -114,33 +140,44 @@ const FS_SOURCE = `
     distFromEdgeShape = max(distFromEdgeShape, 0.0);
 
     float minDim = max(min(u_resolution.x, u_resolution.y), 1.0);
-    float normalizedDistance = distFromEdgeShape;
 
-    // Pointer-tracked & time-animated light direction
+    // Dynamic pointer-tracked + ambient light direction
     vec2 pixelViewport = u_containerPosition + (coord - 0.5) * containerSize;
     vec2 toLight = u_mouse - pixelViewport;
     float lightDist = length(toLight);
     vec2 lightDir = lightDist > 1.0 ? normalize(toLight) : vec2(0.4, -0.8);
 
-    vec2 ambientDir = normalize(vec2(cos(u_time * 0.45), sin(u_time * 0.32) - 0.45));
-    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.8));
+    vec2 ambientDir = normalize(vec2(cos(u_time * 0.45), sin(u_time * 0.35) - 0.5));
+    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.82));
 
-    // Curved 3D glass rim normal & specular reflection
-    float rimBevel = exp(-normalizedDistance * 0.35);
-    float crispEdge = exp(-normalizedDistance * 1.15);
-    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * rimBevel * 1.7, 1.0));
-    vec3 lightVec3D = normalize(vec3(combinedLight, 0.55));
-    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 10.0);
+    // Curved 3D liquid glass bezel bands
+    float outerRim = exp(-distFromEdgeShape * 0.95);
+    float bevelBand = exp(-distFromEdgeShape * 0.16);
+    float innerCaustic = exp(-pow((distFromEdgeShape - 7.0) / 5.5, 2.0));
 
-    // Pointer proximity glow along the glass rim & subtle surface sheen
-    float pointerProximity = exp(-lightDist / max(minDim * 1.2, 160.0));
-    float ripple = 0.5 + 0.5 * sin((coord.x * 4.0 + coord.y * 3.0) - u_time * 0.9);
+    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * bevelBand * 2.1, 1.0));
+    vec3 lightVec3D = normalize(vec3(combinedLight, 0.5));
+    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 8.0);
+    float sharpSpec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 24.0);
 
-    float rimAlpha = (spec * rimBevel * 0.42) + (crispEdge * pointerProximity * 0.25) + (crispEdge * 0.09);
-    float sheenAlpha = pointerProximity * 0.06 + (ripple * rimBevel * 0.035);
+    // Dynamic liquid ripple & diagonal caustic reflection
+    float pointerGlow = exp(-lightDist / max(minDim * 1.15, 160.0));
+    float causticWave = pow(max(0.0, sin((coord.x * 3.5 + coord.y * 2.5) - u_time * 0.7)), 3.0);
 
-    // Subtle chromatic tint shift on the rim
-    vec3 rimColor = mix(vec3(0.85, 0.93, 1.0), vec3(1.0, 0.97, 0.95), 0.5 + 0.5 * shapeNormal.x);
+    // Chromatic dispersion tint on the curved glass bevel
+    vec3 prismColor = mix(
+      vec3(0.72, 0.88, 1.0),
+      vec3(1.0, 0.94, 0.98),
+      0.5 + 0.5 * dot(shapeNormal, combinedLight)
+    );
+
+    float rimStrength =
+      (sharpSpec * outerRim * 0.72) +
+      (spec * bevelBand * 0.32) +
+      (innerCaustic * (0.14 + 0.22 * pointerGlow)) +
+      (outerRim * (0.14 + 0.26 * pointerGlow));
+
+    float surfaceSheen = (pointerGlow * 0.09) + (causticWave * bevelBand * 0.08);
 
     float maskDistance;
     if (isPill(u_resolution, u_borderRadius)) {
@@ -152,8 +189,8 @@ const FS_SOURCE = `
     }
     float mask = 1.0 - smoothstep(-1.0, 1.0, maskDistance);
 
-    float totalAlpha = clamp(rimAlpha + sheenAlpha, 0.0, 0.65) * mask;
-    gl_FragColor = vec4(rimColor, totalAlpha);
+    float totalAlpha = clamp(rimStrength + surfaceSheen, 0.0, 0.78) * mask;
+    gl_FragColor = vec4(prismColor, totalAlpha);
   }
 `;
 
@@ -168,6 +205,7 @@ export class LiquidGlassContainer {
     this.height = 0;
     this.borderRadius = options.borderRadius ?? 24;
     this.canvas = null;
+    this.refractEdge = null;
     this.gl = null;
     this.glRefs = null;
     this.webglInitialized = false;
@@ -179,11 +217,18 @@ export class LiquidGlassContainer {
   }
 
   init() {
+    ensureSvgRefractionFilter();
+
     const computed = window.getComputedStyle(this.element);
     if (computed.position === 'static') {
       this.element.style.position = 'relative';
     }
     this.element.classList.add('liquid-glass-active');
+
+    // Live SVG displacement bezel (refracts real-time moving background pixels at the edge)
+    this.refractEdge = document.createElement('div');
+    this.refractEdge.className = 'liquid-glass-refract-edge';
+    this.element.insertBefore(this.refractEdge, this.element.firstChild);
 
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'liquid-glass-canvas';
@@ -369,6 +414,9 @@ export class LiquidGlassContainer {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
+    if (this.refractEdge && this.refractEdge.parentNode) {
+      this.refractEdge.parentNode.removeChild(this.refractEdge);
+    }
     if (this.canvas && this.canvas.parentNode) {
       this.canvas.parentNode.removeChild(this.canvas);
     }
@@ -417,6 +465,7 @@ export function refreshLiquidGlassSnapshot() {
 export function initLiquidGlassObserver() {
   if (typeof window === 'undefined') return () => {};
 
+  ensureSvgRefractionFilter();
   attachAllGlassElements();
 
   if (!observerInitialized) {
