@@ -573,7 +573,7 @@ export default function WeatherDashboard() {
 
       {/* Sticky Navigation Bar */}
       <div className={`absolute top-0 left-0 right-0 z-[100] transition-all duration-300 ${showStickyNav ? 'translate-y-0' : '-translate-y-full'} ${isLoading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-        <div className="deep-frosted-pill w-full p-2 px-3 md:px-8 border-x-0 border-t-0 shadow-glass flex items-center justify-between gap-2 md:gap-4 transition-all duration-300">
+        <div data-no-liquid-glass="true" className="w-full p-2 px-3 md:px-8 bg-slate-950/45 backdrop-blur-xl shadow-glass flex items-center justify-between gap-2 md:gap-4 transition-all duration-300">
           <div className={`flex items-center gap-2 sm:gap-3 ${textColorClass} shrink-0 transition-opacity duration-300 ${isMobileSearchExpanded ? 'hidden md:flex' : 'flex'}`}>
             <div className="flex shrink-0 items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl bg-white/10 shadow-inner">
               <span className="material-symbols-outlined text-xl md:text-2xl">{weatherCondition.icon}</span>

@@ -1,6 +1,6 @@
 // Real-Time WebGL Liquid Glass Engine (adapted from dashersw/liquid-glass-js)
-// Samples the live animated sky, sun/moon, and clouds directly into a 0.5x offscreen canvas
-// every frame—zero html2canvas, zero frozen background renders, real-time optical refraction.
+// Uses ONE shared offscreen WebGL context blitted to lightweight 2D canvases per component,
+// avoiding Chrome's 8-16 WebGL context limit while delivering real-time live refraction.
 
 const GLASS_SELECTOR = '.deep-frosted-pill, .deep-frosted-card, .glass-pane, [data-liquid-glass]';
 
@@ -85,7 +85,6 @@ const FS_SOURCE = `
     vec2 containerSize = u_resolution;
     vec2 viewportSize = max(u_viewportSize, vec2(1.0));
 
-    // Map card pixel to normalized live viewport background texture [0..1]
     vec2 containerOffset = (coord - 0.5) * containerSize;
     vec2 viewportPixel = u_containerPosition + containerOffset;
     vec2 textureCoord = viewportPixel / viewportSize;
@@ -131,7 +130,6 @@ const FS_SOURCE = `
     float minDim = max(min(u_resolution.x, u_resolution.y), 1.0);
     float distFromEdge = distFromEdgeShape / minDim;
 
-    // Optical edge & rim refraction (like dashersw/liquid-glass-js)
     float edgeIntensity = exp(-distFromEdgeShape * u_edgeDistance);
     float rimIntensity = exp(-distFromEdgeShape * u_rimDistance);
     float totalIntensity = edgeIntensity * u_edgeIntensity + rimIntensity * u_rimIntensity;
@@ -145,7 +143,6 @@ const FS_SOURCE = `
     vec2 refractedCoord = textureCoord + baseRefraction + textureRefraction;
     vec2 dispersionOffset = shapeNormal * (edgeIntensity * 0.0045 + rimIntensity * 0.002);
 
-    // Gaussian blur + chromatic dispersion
     vec4 color = vec4(0.0);
     vec2 texelSize = 1.0 / viewportSize;
     float sigma = max(u_blurRadius / 2.0, 0.5);
@@ -205,9 +202,107 @@ const FS_SOURCE = `
   }
 `;
 
-// Shared live background compositor (0.5x viewport scale, zero frozen snapshots)
+// Shared live background compositor (0.5x viewport scale)
 let liveBgCanvas = null;
 let liveBgCtx = null;
+
+// Single shared WebGL renderer (prevents hitting Chrome's 8-16 WebGL context limit)
+let sharedGL = null;
+
+function getSharedWebGL() {
+  if (typeof document === 'undefined') return null;
+  if (sharedGL) return sharedGL;
+
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl', {
+    preserveDrawingBuffer: true,
+    alpha: true,
+    premultipliedAlpha: false,
+  });
+  if (!gl) return null;
+
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      gl.deleteShader(s);
+      return null;
+    }
+    return s;
+  };
+
+  const vs = compile(gl.VERTEX_SHADER, VS_SOURCE);
+  const fs = compile(gl.FRAGMENT_SHADER, FS_SOURCE);
+  if (!vs || !fs) return null;
+
+  const program = gl.createProgram();
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+
+  gl.useProgram(program);
+
+  const positionBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+    gl.STATIC_DRAW
+  );
+  const positionLoc = gl.getAttribLocation(program, 'a_position');
+  gl.enableVertexAttribArray(positionLoc);
+  gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
+
+  const texcoordBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, texcoordBuffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0]),
+    gl.STATIC_DRAW
+  );
+  const texcoordLoc = gl.getAttribLocation(program, 'a_texcoord');
+  gl.enableVertexAttribArray(texcoordLoc);
+  gl.vertexAttribPointer(texcoordLoc, 2, gl.FLOAT, false, 0, 0);
+
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  gl.clearColor(0, 0, 0, 0);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  gl.uniform1f(gl.getUniformLocation(program, 'u_blurRadius'), 4.5);
+  gl.uniform1f(gl.getUniformLocation(program, 'u_edgeIntensity'), 0.022);
+  gl.uniform1f(gl.getUniformLocation(program, 'u_rimIntensity'), 0.065);
+  gl.uniform1f(gl.getUniformLocation(program, 'u_edgeDistance'), 0.14);
+  gl.uniform1f(gl.getUniformLocation(program, 'u_rimDistance'), 0.75);
+  gl.uniform1f(gl.getUniformLocation(program, 'u_rippleEffect'), 0.09);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.uniform1i(gl.getUniformLocation(program, 'u_image'), 0);
+
+  sharedGL = {
+    canvas,
+    gl,
+    texture,
+    resolutionLoc: gl.getUniformLocation(program, 'u_resolution'),
+    viewportSizeLoc: gl.getUniformLocation(program, 'u_viewportSize'),
+    borderRadiusLoc: gl.getUniformLocation(program, 'u_borderRadius'),
+    containerPositionLoc: gl.getUniformLocation(program, 'u_containerPosition'),
+    mouseLoc: gl.getUniformLocation(program, 'u_mouse'),
+    timeLoc: gl.getUniformLocation(program, 'u_time'),
+    tintOpacityLoc: gl.getUniformLocation(program, 'u_tintOpacity'),
+  };
+
+  return sharedGL;
+}
 
 function parseLinearGradientColors(bgImage) {
   if (!bgImage || !bgImage.includes('gradient')) return null;
@@ -234,7 +329,6 @@ function updateLiveBackgroundCanvas() {
   const ctx = liveBgCtx;
   if (!ctx) return null;
 
-  // 1. Sample live page background gradient
   const rootBgEl = document.querySelector('main > div') || document.body;
   const rootStyle = window.getComputedStyle(rootBgEl);
   const gradColors = parseLinearGradientColors(rootStyle.backgroundImage);
@@ -246,13 +340,10 @@ function updateLiveBackgroundCanvas() {
     });
     ctx.fillStyle = grad;
   } else {
-    ctx.fillStyle = rootStyle.backgroundColor && rootStyle.backgroundColor !== 'rgba(0, 0, 0, 0)'
-      ? rootStyle.backgroundColor
-      : '#0f172a';
+    ctx.fillStyle = '#0f172a';
   }
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Draw live sun/moon celestial image if visible
   const celestialImgs = document.querySelectorAll('img[alt="Sun"], img[alt="Moon"]');
   celestialImgs.forEach((img) => {
     if (!img.complete || img.naturalWidth === 0) return;
@@ -266,7 +357,6 @@ function updateLiveBackgroundCanvas() {
     ctx.restore();
   });
 
-  // 3. Draw live moving clouds at their exact current animation positions
   const clouds = document.querySelectorAll('img.weather-cloud');
   clouds.forEach((cloud) => {
     if (!cloud.complete || cloud.naturalWidth === 0) return;
@@ -299,11 +389,10 @@ export class LiquidGlassContainer {
     this.width = 0;
     this.height = 0;
     this.borderRadius = options.borderRadius ?? 24;
-    this.tintOpacity = options.tintOpacity ?? 0.22;
+    this.tintOpacity = options.tintOpacity ?? 0.24;
     this.canvas = null;
-    this.gl = null;
-    this.glRefs = null;
-    this.webglInitialized = false;
+    this.ctx2d = null;
+    this.initialized = false;
     this.destroyed = false;
     this.resizeObserver = null;
 
@@ -312,6 +401,9 @@ export class LiquidGlassContainer {
   }
 
   init() {
+    const renderer = getSharedWebGL();
+    if (!renderer) return;
+
     const computed = window.getComputedStyle(this.element);
     if (computed.position === 'static') {
       this.element.style.position = 'relative';
@@ -329,14 +421,7 @@ export class LiquidGlassContainer {
     this.canvas.style.borderRadius = 'inherit';
 
     this.element.insertBefore(this.canvas, this.element.firstChild);
-
-    this.gl = this.canvas.getContext('webgl', {
-      preserveDrawingBuffer: false,
-      alpha: true,
-      premultipliedAlpha: false,
-    });
-
-    if (!this.gl) return;
+    this.ctx2d = this.canvas.getContext('2d');
 
     this.updateSizeFromDOM();
 
@@ -344,13 +429,13 @@ export class LiquidGlassContainer {
       this.resizeObserver = new ResizeObserver(() => {
         if (!this.destroyed) {
           this.updateSizeFromDOM();
-          this.render();
         }
       });
       this.resizeObserver.observe(this.element);
     }
 
-    this.setupShader();
+    this.initialized = true;
+    this.element.classList.add('liquid-glass-ready');
   }
 
   updateSizeFromDOM() {
@@ -371,166 +456,40 @@ export class LiquidGlassContainer {
       this.canvas.width = newWidth;
       this.canvas.height = newHeight;
     }
-
-    if (this.glRefs?.gl) {
-      const gl = this.glRefs.gl;
-      gl.viewport(0, 0, this.width, this.height);
-      gl.uniform2f(this.glRefs.resolutionLoc, this.width, this.height);
-      gl.uniform1f(this.glRefs.borderRadiusLoc, this.borderRadius);
-    }
   }
 
-  compileShader(gl, type, source) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      gl.deleteShader(shader);
-      return null;
-    }
-    return shader;
-  }
-
-  createProgram(gl) {
-    const vs = this.compileShader(gl, gl.VERTEX_SHADER, VS_SOURCE);
-    const fs = this.compileShader(gl, gl.FRAGMENT_SHADER, FS_SOURCE);
-    if (!vs || !fs) return null;
-
-    const program = gl.createProgram();
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-      return null;
-    }
-    return program;
-  }
-
-  setupShader() {
-    if (this.destroyed || !this.gl) return;
-    const gl = this.gl;
-    const program = this.createProgram(gl);
-    if (!program) return;
-
-    gl.useProgram(program);
-
-    const positionBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
-    );
-
-    const texcoordBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, texcoordBuffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0]),
-      gl.STATIC_DRAW
-    );
-
-    const positionLoc = gl.getAttribLocation(program, 'a_position');
-    const texcoordLoc = gl.getAttribLocation(program, 'a_texcoord');
-    const resolutionLoc = gl.getUniformLocation(program, 'u_resolution');
-    const viewportSizeLoc = gl.getUniformLocation(program, 'u_viewportSize');
-    const blurRadiusLoc = gl.getUniformLocation(program, 'u_blurRadius');
-    const borderRadiusLoc = gl.getUniformLocation(program, 'u_borderRadius');
-    const containerPositionLoc = gl.getUniformLocation(program, 'u_containerPosition');
-    const mouseLoc = gl.getUniformLocation(program, 'u_mouse');
-    const timeLoc = gl.getUniformLocation(program, 'u_time');
-    const edgeIntensityLoc = gl.getUniformLocation(program, 'u_edgeIntensity');
-    const rimIntensityLoc = gl.getUniformLocation(program, 'u_rimIntensity');
-    const edgeDistanceLoc = gl.getUniformLocation(program, 'u_edgeDistance');
-    const rimDistanceLoc = gl.getUniformLocation(program, 'u_rimDistance');
-    const rippleEffectLoc = gl.getUniformLocation(program, 'u_rippleEffect');
-    const tintOpacityLoc = gl.getUniformLocation(program, 'u_tintOpacity');
-    const imageLoc = gl.getUniformLocation(program, 'u_image');
-
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    this.glRefs = {
-      gl,
-      program,
-      texture,
-      viewportSizeLoc,
-      resolutionLoc,
-      borderRadiusLoc,
-      containerPositionLoc,
-      mouseLoc,
-      timeLoc,
-    };
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.enableVertexAttribArray(positionLoc);
-    gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, texcoordBuffer);
-    gl.enableVertexAttribArray(texcoordLoc);
-    gl.vertexAttribPointer(texcoordLoc, 2, gl.FLOAT, false, 0, 0);
-
-    gl.viewport(0, 0, this.width, this.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-    gl.uniform2f(resolutionLoc, this.width, this.height);
-    gl.uniform2f(viewportSizeLoc, window.innerWidth, window.innerHeight);
-    gl.uniform1f(blurRadiusLoc, 4.5);
-    gl.uniform1f(borderRadiusLoc, this.borderRadius);
-    gl.uniform1f(edgeIntensityLoc, 0.022);
-    gl.uniform1f(rimIntensityLoc, 0.065);
-    gl.uniform1f(edgeDistanceLoc, 0.14);
-    gl.uniform1f(rimDistanceLoc, 0.75);
-    gl.uniform1f(rippleEffectLoc, 0.09);
-    gl.uniform1f(tintOpacityLoc, this.tintOpacity);
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.uniform1i(imageLoc, 0);
-
-    this.webglInitialized = true;
-    this.element.classList.add('liquid-glass-ready');
-    this.render();
-  }
-
-  render(now = performance.now(), bgCanvas = null) {
-    if (this.destroyed || !this.webglInitialized || !this.glRefs?.gl || !this.canvas) return;
-    const gl = this.glRefs.gl;
+  render(now, renderer) {
+    if (this.destroyed || !this.initialized || !this.ctx2d || !this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
     if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
 
-    const sourceCanvas = bgCanvas || updateLiveBackgroundCanvas();
-    if (sourceCanvas) {
-      gl.bindTexture(gl.TEXTURE_2D, this.glRefs.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+    const { gl, canvas: glCanvas } = renderer;
+    if (glCanvas.width !== this.width || glCanvas.height !== this.height) {
+      glCanvas.width = this.width;
+      glCanvas.height = this.height;
     }
 
     const elapsed = (now - LiquidGlassContainer.startTime) * 0.001;
 
+    gl.viewport(0, 0, this.width, this.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(this.glRefs.viewportSizeLoc, window.innerWidth, window.innerHeight);
-    gl.uniform1f(this.glRefs.timeLoc, elapsed);
+    gl.uniform2f(renderer.resolutionLoc, this.width, this.height);
+    gl.uniform2f(renderer.viewportSizeLoc, window.innerWidth, window.innerHeight);
+    gl.uniform1f(renderer.borderRadiusLoc, this.borderRadius);
+    gl.uniform1f(renderer.tintOpacityLoc, this.tintOpacity);
+    gl.uniform1f(renderer.timeLoc, elapsed);
+    gl.uniform2f(renderer.mouseLoc, LiquidGlassContainer.mouse.x, LiquidGlassContainer.mouse.y);
     gl.uniform2f(
-      this.glRefs.mouseLoc,
-      LiquidGlassContainer.mouse.x,
-      LiquidGlassContainer.mouse.y
-    );
-    gl.uniform2f(
-      this.glRefs.containerPositionLoc,
+      renderer.containerPositionLoc,
       rect.left + rect.width / 2,
       rect.top + rect.height / 2
     );
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    this.ctx2d.clearRect(0, 0, this.width, this.height);
+    this.ctx2d.drawImage(glCanvas, 0, 0, this.width, this.height);
   }
 
   destroy() {
@@ -556,6 +515,7 @@ let animLoopId = null;
 function attachAllGlassElements() {
   if (typeof document === 'undefined') return;
   document.querySelectorAll(GLASS_SELECTOR).forEach((el) => {
+    if (el.hasAttribute('data-no-liquid-glass')) return;
     if (!LiquidGlassContainer.instances.has(el)) {
       new LiquidGlassContainer(el);
     }
@@ -569,12 +529,21 @@ function startAnimationLoop() {
     animLoopId = requestAnimationFrame(tick);
     if (document.hidden || LiquidGlassContainer.instances.size === 0) return;
 
+    const renderer = getSharedWebGL();
+    if (!renderer) return;
+
     const m = LiquidGlassContainer.mouse;
     m.x += (m.targetX - m.x) * 0.14;
     m.y += (m.targetY - m.y) * 0.14;
 
     const bgCanvas = updateLiveBackgroundCanvas();
-    LiquidGlassContainer.instances.forEach((inst) => inst.render(now, bgCanvas));
+    if (bgCanvas) {
+      const { gl, texture } = renderer;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgCanvas);
+    }
+
+    LiquidGlassContainer.instances.forEach((inst) => inst.render(now, renderer));
   };
 
   animLoopId = requestAnimationFrame(tick);
