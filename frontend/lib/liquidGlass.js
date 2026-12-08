@@ -1,29 +1,8 @@
-// Dynamic WebGL Liquid Glass engine adapted from dashersw/liquid-glass-js
-// https://github.com/dashersw/liquid-glass-js
+// Real-time WebGL Liquid Glass optical rim & reflection layer
+// Combines native live backdrop-filter (zero frozen background snapshots)
+// with a dynamic WebGL SDF Fresnel specular & caustic reflection shader.
 
 const GLASS_SELECTOR = '.deep-frosted-pill, .deep-frosted-card, .glass-pane, [data-liquid-glass]';
-
-let html2canvasPromise = null;
-
-function loadHtml2Canvas() {
-  if (typeof window === 'undefined') return Promise.reject(new Error('SSR'));
-  if (window.html2canvas) return Promise.resolve(window.html2canvas);
-  if (html2canvasPromise) return html2canvasPromise;
-
-  html2canvasPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-    script.async = true;
-    script.onload = () => {
-      if (window.html2canvas) resolve(window.html2canvas);
-      else reject(new Error('html2canvas failed to load'));
-    };
-    script.onerror = (err) => reject(err);
-    document.head.appendChild(script);
-  });
-
-  return html2canvasPromise;
-}
 
 const VS_SOURCE = `
   attribute vec2 a_position;
@@ -38,25 +17,11 @@ const VS_SOURCE = `
 
 const FS_SOURCE = `
   precision mediump float;
-  uniform sampler2D u_image;
   uniform vec2 u_resolution;
-  uniform vec2 u_textureSize;
-  uniform float u_scrollY;
-  uniform float u_blurRadius;
   uniform float u_borderRadius;
   uniform vec2 u_containerPosition;
   uniform vec2 u_mouse;
   uniform float u_time;
-  uniform float u_warp;
-  uniform float u_edgeIntensity;
-  uniform float u_rimIntensity;
-  uniform float u_baseIntensity;
-  uniform float u_edgeDistance;
-  uniform float u_rimDistance;
-  uniform float u_baseDistance;
-  uniform float u_cornerBoost;
-  uniform float u_rippleEffect;
-  uniform float u_tintOpacity;
   varying vec2 v_texcoord;
 
   float roundedRectDistance(vec2 coord, vec2 size, float radius) {
@@ -109,12 +74,6 @@ const FS_SOURCE = `
   void main() {
     vec2 coord = v_texcoord;
     vec2 containerSize = u_resolution;
-    vec2 textureSize = max(u_textureSize, vec2(1.0));
-
-    vec2 containerCenter = u_containerPosition + vec2(0.0, u_scrollY);
-    vec2 containerOffset = (coord - 0.5) * containerSize;
-    vec2 pagePixel = containerCenter + containerOffset;
-    vec2 textureCoord = pagePixel / textureSize;
 
     float distFromEdgeShape;
     vec2 shapeNormal;
@@ -142,7 +101,6 @@ const FS_SOURCE = `
       shapeNormal = normalize(coord - vec2(0.5, 0.5));
     } else {
       distFromEdgeShape = -roundedRectDistance(coord, u_resolution, u_borderRadius);
-      // Use box-edge normal so wide cards don't pinch in the center
       vec2 pixelCoord = coord * u_resolution;
       vec2 halfSize = u_resolution * 0.5;
       vec2 d = pixelCoord - halfSize;
@@ -156,71 +114,33 @@ const FS_SOURCE = `
     distFromEdgeShape = max(distFromEdgeShape, 0.0);
 
     float minDim = max(min(u_resolution.x, u_resolution.y), 1.0);
-    float distFromEdge = distFromEdgeShape / minDim;
+    float normalizedDistance = distFromEdgeShape;
 
-    float normalizedDistance = distFromEdge * minDim;
-    float baseIntensity = 1.0 - exp(-normalizedDistance * u_baseDistance);
-    float edgeIntensity = exp(-normalizedDistance * u_edgeDistance);
-    float rimIntensity = exp(-normalizedDistance * u_rimDistance);
-
-    float baseComponent = u_warp > 0.5 ? baseIntensity * u_baseIntensity : 0.0;
-    float totalIntensity = baseComponent + edgeIntensity * u_edgeIntensity + rimIntensity * u_rimIntensity;
-
-    vec2 baseRefraction = shapeNormal * totalIntensity;
-
-    vec2 perpendicular = vec2(-shapeNormal.y, shapeNormal.x);
-    float ripplePhase = distFromEdge * 20.0 - u_time * 0.9;
-    float rippleEffect = sin(ripplePhase) * u_rippleEffect * rimIntensity;
-    vec2 textureRefraction = perpendicular * rippleEffect;
-
-    vec2 refractedCoord = textureCoord + baseRefraction + textureRefraction;
-    vec2 dispersionOffset = shapeNormal * (edgeIntensity * 0.003 + rimIntensity * 0.0015);
-
-    vec4 color = vec4(0.0);
-    vec2 texelSize = 1.0 / textureSize;
-    float sigma = max(u_blurRadius / 2.0, 0.5);
-    vec2 blurStep = texelSize * sigma;
-    float totalWeight = 0.0;
-
-    for (float i = -4.0; i <= 4.0; i += 1.0) {
-      for (float j = -4.0; j <= 4.0; j += 1.0) {
-        float distance = length(vec2(i, j));
-        if (distance > 4.0) continue;
-        float weight = exp(-(distance * distance) / (2.0 * sigma * sigma));
-        vec2 offset = vec2(i, j) * blurStep;
-        float r = texture2D(u_image, clamp(refractedCoord + dispersionOffset + offset, 0.0, 1.0)).r;
-        float g = texture2D(u_image, clamp(refractedCoord + offset, 0.0, 1.0)).g;
-        float b = texture2D(u_image, clamp(refractedCoord - dispersionOffset + offset, 0.0, 1.0)).b;
-        color += vec4(r, g, b, 1.0) * weight;
-        totalWeight += weight;
-      }
-    }
-
-    color /= max(totalWeight, 0.0001);
-
-    // Subtle dark-slate glass tint so white text remains crisp and readable
-    vec3 darkGlassTint = mix(vec3(0.08, 0.12, 0.20), vec3(0.04, 0.07, 0.13), coord.y);
-    color.rgb = mix(color.rgb, darkGlassTint, u_tintOpacity);
-
-    // Dynamic pointer-tracked & time-animated Fresnel rim reflection
+    // Pointer-tracked & time-animated light direction
     vec2 pixelViewport = u_containerPosition + (coord - 0.5) * containerSize;
     vec2 toLight = u_mouse - pixelViewport;
     float lightDist = length(toLight);
     vec2 lightDir = lightDist > 1.0 ? normalize(toLight) : vec2(0.4, -0.8);
 
-    vec2 ambientDir = normalize(vec2(cos(u_time * 0.4), sin(u_time * 0.3) - 0.4));
-    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.78));
+    vec2 ambientDir = normalize(vec2(cos(u_time * 0.45), sin(u_time * 0.32) - 0.45));
+    vec2 combinedLight = normalize(mix(ambientDir, lightDir, 0.8));
 
-    // Concentrate reflection strictly on the curved rim/bevel (not flooding the interior)
-    float rimBevel = exp(-normalizedDistance * 0.45);
-    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * rimBevel * 1.6, 1.0));
+    // Curved 3D glass rim normal & specular reflection
+    float rimBevel = exp(-normalizedDistance * 0.35);
+    float crispEdge = exp(-normalizedDistance * 1.15);
+    vec3 surfaceNormal3D = normalize(vec3(shapeNormal * rimBevel * 1.7, 1.0));
     vec3 lightVec3D = normalize(vec3(combinedLight, 0.55));
-    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 12.0);
+    float spec = pow(max(dot(surfaceNormal3D, lightVec3D), 0.0), 10.0);
 
-    float pointerProximity = exp(-lightDist / max(minDim * 1.1, 140.0));
-    float rimGlow = (spec * rimBevel * 0.45) + (rimBevel * pointerProximity * 0.22) + (rimBevel * 0.08);
+    // Pointer proximity glow along the glass rim & subtle surface sheen
+    float pointerProximity = exp(-lightDist / max(minDim * 1.2, 160.0));
+    float ripple = 0.5 + 0.5 * sin((coord.x * 4.0 + coord.y * 3.0) - u_time * 0.9);
 
-    color.rgb += vec3(0.88, 0.94, 1.0) * rimGlow;
+    float rimAlpha = (spec * rimBevel * 0.42) + (crispEdge * pointerProximity * 0.25) + (crispEdge * 0.09);
+    float sheenAlpha = pointerProximity * 0.06 + (ripple * rimBevel * 0.035);
+
+    // Subtle chromatic tint shift on the rim
+    vec3 rimColor = mix(vec3(0.85, 0.93, 1.0), vec3(1.0, 0.97, 0.95), 0.5 + 0.5 * shapeNormal.x);
 
     float maskDistance;
     if (isPill(u_resolution, u_borderRadius)) {
@@ -232,18 +152,13 @@ const FS_SOURCE = `
     }
     float mask = 1.0 - smoothstep(-1.0, 1.0, maskDistance);
 
-    // Keep interior semi-transparent so live animated clouds/rain show through dynamically
-    float glassAlpha = mix(0.58, 0.92, clamp(rimBevel + spec * 0.5, 0.0, 1.0));
-    gl_FragColor = vec4(color.rgb, mask * glassAlpha);
+    float totalAlpha = clamp(rimAlpha + sheenAlpha, 0.0, 0.65) * mask;
+    gl_FragColor = vec4(rimColor, totalAlpha);
   }
 `;
 
 export class LiquidGlassContainer {
   static instances = new Map();
-  static pageSnapshot = null;
-  static snapshotImage = null;
-  static isCapturing = false;
-  static waiting = [];
   static mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
   static startTime = typeof performance !== 'undefined' ? performance.now() : 0;
 
@@ -252,8 +167,6 @@ export class LiquidGlassContainer {
     this.width = 0;
     this.height = 0;
     this.borderRadius = options.borderRadius ?? 24;
-    this.tintOpacity = options.tintOpacity ?? 0.28;
-    this.warp = options.warp ?? false;
     this.canvas = null;
     this.gl = null;
     this.glRefs = null;
@@ -279,13 +192,13 @@ export class LiquidGlassContainer {
     this.canvas.style.width = '100%';
     this.canvas.style.height = '100%';
     this.canvas.style.pointerEvents = 'none';
-    this.canvas.style.zIndex = '-1';
+    this.canvas.style.zIndex = '1';
     this.canvas.style.borderRadius = 'inherit';
 
-    this.element.insertBefore(this.canvas, this.element.firstChild);
+    this.element.appendChild(this.canvas);
 
     this.gl = this.canvas.getContext('webgl', {
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       alpha: true,
       premultipliedAlpha: false,
     });
@@ -304,14 +217,7 @@ export class LiquidGlassContainer {
       this.resizeObserver.observe(this.element);
     }
 
-    if (LiquidGlassContainer.snapshotImage) {
-      this.setupShader(LiquidGlassContainer.snapshotImage);
-    } else if (LiquidGlassContainer.isCapturing) {
-      LiquidGlassContainer.waiting.push(this);
-    } else {
-      LiquidGlassContainer.waiting.push(this);
-      LiquidGlassContainer.captureSnapshot();
-    }
+    this.setupShader();
   }
 
   updateSizeFromDOM() {
@@ -338,66 +244,6 @@ export class LiquidGlassContainer {
       gl.viewport(0, 0, this.width, this.height);
       gl.uniform2f(this.glRefs.resolutionLoc, this.width, this.height);
       gl.uniform1f(this.glRefs.borderRadiusLoc, this.borderRadius);
-    }
-  }
-
-  static async captureSnapshot() {
-    if (typeof window === 'undefined' || LiquidGlassContainer.isCapturing) return;
-    LiquidGlassContainer.isCapturing = true;
-
-    try {
-      const html2canvas = await loadHtml2Canvas();
-      const target = document.querySelector('main') || document.body;
-      const snapshot = await html2canvas(target, {
-        scale: 1,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#0b1324',
-        width: window.innerWidth,
-        height: Math.max(window.innerHeight, target.scrollHeight),
-        windowWidth: window.innerWidth,
-        windowHeight: window.innerHeight,
-        logging: false,
-        ignoreElements: (el) => {
-          if (!el || !el.classList) return false;
-          return (
-            el.classList.contains('liquid-glass-canvas') ||
-            el.classList.contains('liquid-glass-active') ||
-            el.classList.contains('deep-frosted-pill') ||
-            el.classList.contains('deep-frosted-card') ||
-            el.classList.contains('deep-frosted-dropdown') ||
-            el.classList.contains('glass-pane')
-          );
-        },
-      });
-
-      LiquidGlassContainer.pageSnapshot = snapshot;
-      const img = new Image();
-      img.onload = () => {
-        LiquidGlassContainer.snapshotImage = img;
-        LiquidGlassContainer.isCapturing = false;
-
-        const queue = LiquidGlassContainer.waiting.splice(0);
-        queue.forEach((inst) => {
-          if (!inst.destroyed && !inst.webglInitialized) {
-            inst.setupShader(img);
-          }
-        });
-
-        LiquidGlassContainer.instances.forEach((inst) => {
-          if (!inst.destroyed && inst.webglInitialized) {
-            inst.updateTexture(img);
-          }
-        });
-      };
-      img.onerror = () => {
-        LiquidGlassContainer.isCapturing = false;
-        LiquidGlassContainer.waiting = [];
-      };
-      img.src = snapshot.toDataURL();
-    } catch {
-      LiquidGlassContainer.isCapturing = false;
-      LiquidGlassContainer.waiting = [];
     }
   }
 
@@ -429,7 +275,7 @@ export class LiquidGlassContainer {
     return program;
   }
 
-  setupShader(image) {
+  setupShader() {
     if (this.destroyed || !this.gl) return;
     const gl = this.gl;
     const program = this.createProgram(gl);
@@ -456,39 +302,14 @@ export class LiquidGlassContainer {
     const positionLoc = gl.getAttribLocation(program, 'a_position');
     const texcoordLoc = gl.getAttribLocation(program, 'a_texcoord');
     const resolutionLoc = gl.getUniformLocation(program, 'u_resolution');
-    const textureSizeLoc = gl.getUniformLocation(program, 'u_textureSize');
-    const scrollYLoc = gl.getUniformLocation(program, 'u_scrollY');
-    const blurRadiusLoc = gl.getUniformLocation(program, 'u_blurRadius');
     const borderRadiusLoc = gl.getUniformLocation(program, 'u_borderRadius');
     const containerPositionLoc = gl.getUniformLocation(program, 'u_containerPosition');
     const mouseLoc = gl.getUniformLocation(program, 'u_mouse');
     const timeLoc = gl.getUniformLocation(program, 'u_time');
-    const warpLoc = gl.getUniformLocation(program, 'u_warp');
-    const edgeIntensityLoc = gl.getUniformLocation(program, 'u_edgeIntensity');
-    const rimIntensityLoc = gl.getUniformLocation(program, 'u_rimIntensity');
-    const baseIntensityLoc = gl.getUniformLocation(program, 'u_baseIntensity');
-    const edgeDistanceLoc = gl.getUniformLocation(program, 'u_edgeDistance');
-    const rimDistanceLoc = gl.getUniformLocation(program, 'u_rimDistance');
-    const baseDistanceLoc = gl.getUniformLocation(program, 'u_baseDistance');
-    const cornerBoostLoc = gl.getUniformLocation(program, 'u_cornerBoost');
-    const rippleEffectLoc = gl.getUniformLocation(program, 'u_rippleEffect');
-    const tintOpacityLoc = gl.getUniformLocation(program, 'u_tintOpacity');
-    const imageLoc = gl.getUniformLocation(program, 'u_image');
-
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     this.glRefs = {
       gl,
       program,
-      texture,
-      textureSizeLoc,
-      scrollYLoc,
       resolutionLoc,
       borderRadiusLoc,
       containerPositionLoc,
@@ -510,35 +331,10 @@ export class LiquidGlassContainer {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
     gl.uniform2f(resolutionLoc, this.width, this.height);
-    gl.uniform2f(textureSizeLoc, image.width, image.height);
-    gl.uniform1f(blurRadiusLoc, 4.5);
     gl.uniform1f(borderRadiusLoc, this.borderRadius);
-    gl.uniform1f(warpLoc, this.warp ? 1.0 : 0.0);
-    gl.uniform1f(edgeIntensityLoc, 0.012);
-    gl.uniform1f(rimIntensityLoc, 0.045);
-    gl.uniform1f(baseIntensityLoc, 0.008);
-    gl.uniform1f(edgeDistanceLoc, 0.18);
-    gl.uniform1f(rimDistanceLoc, 0.85);
-    gl.uniform1f(baseDistanceLoc, 0.12);
-    gl.uniform1f(cornerBoostLoc, 0.018);
-    gl.uniform1f(rippleEffectLoc, 0.08);
-    gl.uniform1f(tintOpacityLoc, this.tintOpacity);
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.uniform1i(imageLoc, 0);
 
     this.webglInitialized = true;
     this.element.classList.add('liquid-glass-ready');
-    this.render();
-  }
-
-  updateTexture(image) {
-    if (this.destroyed || !this.glRefs?.gl) return;
-    const gl = this.glRefs.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.glRefs.texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.uniform2f(this.glRefs.textureSizeLoc, image.width, image.height);
     this.render();
   }
 
@@ -550,11 +346,9 @@ export class LiquidGlassContainer {
 
     if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
 
-    const scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
     const elapsed = (now - LiquidGlassContainer.startTime) * 0.001;
 
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1f(this.glRefs.scrollYLoc, scrollY);
     gl.uniform1f(this.glRefs.timeLoc, elapsed);
     gl.uniform2f(
       this.glRefs.mouseLoc,
@@ -588,7 +382,6 @@ export class LiquidGlassContainer {
 let observerInitialized = false;
 let mutationObserver = null;
 let animLoopId = null;
-let snapshotIntervalId = null;
 
 function attachAllGlassElements() {
   if (typeof document === 'undefined') return;
@@ -618,9 +411,7 @@ function startAnimationLoop() {
 
 export function refreshLiquidGlassSnapshot() {
   if (typeof window === 'undefined') return;
-  LiquidGlassContainer.snapshotImage = null;
-  LiquidGlassContainer.pageSnapshot = null;
-  LiquidGlassContainer.captureSnapshot();
+  attachAllGlassElements();
 }
 
 export function initLiquidGlassObserver() {
@@ -649,16 +440,9 @@ export function initLiquidGlassObserver() {
       'resize',
       () => {
         LiquidGlassContainer.instances.forEach((inst) => inst.updateSizeFromDOM());
-        refreshLiquidGlassSnapshot();
       },
       { passive: true }
     );
-
-    snapshotIntervalId = window.setInterval(() => {
-      if (!document.hidden && LiquidGlassContainer.instances.size > 0) {
-        LiquidGlassContainer.captureSnapshot();
-      }
-    }, 3500);
 
     mutationObserver = new MutationObserver((mutations) => {
       let added = false;
