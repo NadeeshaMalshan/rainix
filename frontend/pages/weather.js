@@ -12,6 +12,7 @@ import RiverGaugeChart from '../components/RiverGaugeChart';
 import SunMoonCards from '../components/SunMoonCards';
 import MapWrapper from '../components/MapWrapper';
 import LoadingScreen from '../components/LoadingScreen';
+import { refreshLiquidGlassSnapshot } from '../lib/liquidGlass';
 
 export default function WeatherDashboard() {
   const router = useRouter();
@@ -163,6 +164,15 @@ export default function WeatherDashboard() {
       }
     }
   }, [cityData]);
+
+  useEffect(() => {
+    if (!isLoading && cityData) {
+      const timer = setTimeout(() => {
+        refreshLiquidGlassSnapshot();
+      }, 400);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading, cityData, weatherState]);
 
   useEffect(() => {
     const fetchSavedLocationsWeather = async () => {

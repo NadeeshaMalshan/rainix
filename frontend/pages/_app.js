@@ -2,6 +2,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 import Footer from '../components/Footer';
+import { initLiquidGlassObserver, refreshLiquidGlassSnapshot } from '../lib/liquidGlass';
 import './main.css';
 import '../styles/globals.css';
 import 'leaflet/dist/leaflet.css';
@@ -38,8 +39,21 @@ export default function App({ Component, pageProps }) {
     } else {
       timeout = setTimeout(() => setShowRain(false), 2000);
     }
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+    };
   }, [isIdle]);
+
+  useEffect(() => {
+    const cleanup = initLiquidGlassObserver();
+    const timer = setTimeout(() => {
+      refreshLiquidGlassSnapshot();
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      cleanup();
+    };
+  }, [router.asPath]);
 
   return (
     <>

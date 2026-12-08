@@ -161,3 +161,14 @@ body {
 body.loading-active footer {
   display: none !important;
 }
+
+/* dashersw/liquid-glass-js WebGL layer integration */
+.liquid-glass-active {
+  isolation: isolate;
+}
+
+.liquid-glass-ready {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
