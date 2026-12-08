@@ -166,15 +166,6 @@ export default function WeatherDashboard() {
   }, [cityData]);
 
   useEffect(() => {
-    if (!isLoading && cityData) {
-      const timer = setTimeout(() => {
-        refreshLiquidGlassSnapshot();
-      }, 400);
-      return () => clearTimeout(timer);
-    }
-  }, [isLoading, cityData, weatherState]);
-
-  useEffect(() => {
     const fetchSavedLocationsWeather = async () => {
       try {
         const fetchCityWeather = async (city) => {
@@ -408,6 +399,15 @@ export default function WeatherDashboard() {
       console.log('Weather animation played on load');
     }
   }, [weatherState, isLoading]);
+
+  useEffect(() => {
+    if (!isLoading && cityData) {
+      const timer = setTimeout(() => {
+        refreshLiquidGlassSnapshot();
+      }, 400);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading, cityData, weatherState]);
 
   const getBackgroundGradient = (state, currentOrbit) => {
     const { isNight, progress } = currentOrbit || { isNight: false, progress: 0.5 };
