@@ -75,14 +75,14 @@ export default function StationWeatherCard({ lat, lon, stationName }: StationWea
 
   if (!lat || !lon) {
     return (
-      <div className="w-full h-full min-h-[250px] rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 flex items-center justify-center font-poppins text-white/50 p-6 text-center">
+      <div className="w-full h-full min-h-[250px] rounded-3xl bg-white/5 backdrop-blur-md flex items-center justify-center font-poppins text-white/50 p-6 text-center">
         Location data missing for {stationName}
       </div>
     );
   }
 
   return (
-    <div className="w-full h-full min-h-[200px] rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 p-4 font-poppins font-normal text-white flex flex-col gap-4 relative overflow-hidden justify-center">
+    <div className="w-full h-full min-h-[200px] rounded-3xl bg-white/5 backdrop-blur-md p-4 font-poppins font-normal text-white flex flex-col gap-4 relative overflow-hidden justify-center">
       {/* Loading Overlay */}
       {loading && (
         <div className="absolute inset-0 bg-black/20 backdrop-blur-sm z-10 flex items-center justify-center">

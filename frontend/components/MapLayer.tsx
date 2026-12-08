@@ -81,7 +81,7 @@ export default function MapLayer({ stations, activeStationIdx }: MapLayerProps) 
   }
 
   return (
-    <div className="w-full h-full rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+    <div className="w-full h-full rounded-2xl overflow-hidden shadow-lg">
       <MapContainer 
         center={initialCenter} 
         zoom={zoom} 

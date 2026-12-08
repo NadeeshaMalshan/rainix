@@ -810,21 +810,21 @@ export default function WeatherDashboard() {
           background-color: rgba(255, 255, 255, 0.05) !important;
           -webkit-backdrop-filter: blur(8px) !important;
           backdrop-filter: blur(8px) !important;
-          border: 1px solid rgba(255, 255, 255, 0.15) !important;
+          border: none !important;
           transform: translateZ(0);
         }
         .deep-frosted-dropdown {
           background-color: rgba(13, 20, 35, 0.85) !important;
           -webkit-backdrop-filter: blur(12px) !important;
           backdrop-filter: blur(12px) !important;
-          border: 1px solid rgba(255, 255, 255, 0.15) !important;
+          border: none !important;
           transform: translateZ(0);
         }
         .deep-frosted-card {
           background-color: rgba(255, 255, 255, 0.05) !important;
           -webkit-backdrop-filter: blur(8px) !important;
           backdrop-filter: blur(8px) !important;
-          border: 1px solid rgba(255, 255, 255, 0.15) !important;
+          border: none !important;
           box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3) !important;
           transform: translateZ(0);
         }
@@ -940,7 +940,7 @@ export default function WeatherDashboard() {
 
         {!isLoading && errorMsg && (
           <div className="flex-1 flex flex-col justify-center items-center w-full min-h-full relative z-40 px-4">
-            <div className="deep-frosted-pill p-8 rounded-3xl max-w-md w-full text-center border border-white/20 shadow-2xl">
+            <div className="deep-frosted-pill p-8 rounded-3xl max-w-md w-full text-center shadow-2xl">
               <span className="material-symbols-outlined text-5xl mb-4 text-red-300">error</span>
               <h2 className="text-xl md:text-2xl font-semibold mb-2">Connection Error</h2>
               <p className="text-white/80 mb-6">{errorMsg}</p>

@@ -190,7 +190,7 @@ const HourlyForecast = ({ hourlyData, sunrise, sunset, timeZone }) => {
              
               Expected Rainfall
             </h3>
-            <span className="text-[10px] text-white/60 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
+            <span className="text-[10px] text-white/60 bg-white/5 px-2 py-0.5 rounded-full">
               Max: {maxPrecip.toFixed(1)} mm
             </span>
           </div>

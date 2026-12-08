@@ -236,7 +236,7 @@ const RiverGaugeChart = ({ activeRiver }) => {
                   top: `${(hoveredPoint.y / chartHeight) * 100}%`
                 }}
               >
-                <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-lg px-3 py-2 text-center shadow-xl">
+                <div className="bg-white/10 backdrop-blur-md rounded-lg px-3 py-2 text-center shadow-xl">
                   <div className="text-white font-bold text-sm md:text-base">{hoveredPoint.value.toFixed(2)}m</div>
                   <div className="text-white/60 text-[10px] md:text-xs">
                     {new Date(hoveredPoint.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
